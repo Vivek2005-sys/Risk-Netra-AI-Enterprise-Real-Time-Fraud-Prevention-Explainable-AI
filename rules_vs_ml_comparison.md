@@ -1,46 +1,43 @@
-# Rule Engine vs. ML Model Comparison
+# Rules, XGBoost and hybrid scoring
 
-To definitively prove why Machine Learning (XGBoost) outperforms a traditional Rule-Based system for fraud detection, we executed a live comparison script against a sample of 500 recent transactions (100 confirmed frauds, 400 legitimate transactions) directly from the database. 
+The corrected replay used **306,369 matched transactions**, including **1,337 labeled frauds**. A separate XGBoost model trained on 1,225,750 earlier rows, including 4,644 frauds. The replay used 23 features and 12 frozen rules. The test window ran from July 22 through October 3, 2026. The evaluator excluded 75 unmatched feature rows and left 75 raw rows unmatched.
 
-Each transaction was simultaneously run through both the **Rule Engine** (which evaluates hard limits) and the **XGBoost ML Model** (which evaluates behavioral patterns). 
+## Which transactions cross the alert threshold?
 
-Here is the empirical evidence for the project report:
+Scores of 0.30 or higher count as alerts. This combines review and block decisions.
 
-## 1. Performance Results
+| Policy | Caught | Missed | False alerts | Precision | Recall |
+|---|---:|---:|---:|---:|---:|
+| Rules | 638 | 699 | 71,460 | 0.88% | 47.72% |
+| XGBoost | 1,310 | 27 | 72 | 94.79% | 97.98% |
+| Naive maximum | 1,329 | 8 | 71,513 | 1.82% | 99.40% |
+| Hybrid | 1,313 | 24 | 329 | 79.96% | 98.20% |
+| Hybrid with international rule gated | 1,313 | 24 | 182 | 87.83% | 98.20% |
 
-| Metric                             | Rule Engine | XGBoost ML Model |
-| :--------------------------------- | :---------- | :--------------- |
-| **Total Frauds Tested**            | 100         | 100              |
-| **Frauds Caught (Recall)**         | 21 (21.00%) | 100 (100.00%)    |
-| **Legitimate Transactions Tested** | 400         | 400              |
-| **False Positives**                | 0           | 0                |
+Compared with XGBoost alone, the hybrid caught **3 more frauds** and generated **257 more false alerts**. Requiring an ML score of at least 0.15 for the international limit removed 147 of those false alerts without losing a detection in this sample. That variant is an offline experiment.
 
----
+## What if analysts can review only 1,532 transactions?
 
-## 2. Why the Rule Engine Failed (The "Evasive Fraud" Problem)
+Each policy ranks the entire test period by descending score. Ties use ascending timestamp and transaction ID. The queue includes exactly 1,532 transactions even when fewer cross 0.30.
 
-Even after optimizing the Rule Engine to evaluate cumulative risk (summing all triggered rules), it caught only **21%** of the recent fraud attacks, completely missing 79 evasive attacks. This happens because modern fraud rings employ **evasive techniques** designed specifically to bypass hard-coded rules. 
+| Policy | Caught | Missed | False alerts | Precision | Recall |
+|---|---:|---:|---:|---:|---:|
+| Rules | 23 | 1,314 | 1,509 | 1.50% | 1.72% |
+| XGBoost | 1,326 | 11 | 206 | 86.55% | 99.18% |
+| Naive maximum | 1,303 | 34 | 229 | 85.05% | 97.46% |
+| Hybrid | 1,304 | 33 | 228 | 85.12% | 97.53% |
+| Hybrid with international rule gated | 1,318 | 19 | 214 | 86.03% | 98.58% |
 
-For example, our rules might have a trigger: `If Amount > $50,000 THEN Block`.
+XGBoost caught **22 more frauds** than the standard hybrid at equal capacity. Rules produce many tied scores, so the tie order matters. A queue reset every day could yield different results.
 
-When looking at the evasive transactions the Rule Engine missed, we see amounts like:
-*   `$49,000`
-*   `$4,775`
-*   `$2,971`
+## Policy definitions
 
-Because these amounts fall strictly below the hard-coded `$50,000` threshold or high-velocity triggers, the Rule Engine assigns them a passing score (e.g., `40.0` or `60.0`) and allows the fraud to occur. It has no capability to recognize that a `$4,775` transaction is highly abnormal *for that specific customer*.
+- **Rules** uses the strongest normalized rule impact.
+- **XGBoost** uses the model probability.
+- **Naive maximum** always takes the higher of those two scores.
+- **Hybrid** uses the higher score for hard matches, raw rule impacts of at least 80, or a rule score of at least 0.30 supported by an ML score of at least 0.15. Otherwise it uses the ML score.
+- **Gated variant** removes the international high-limit match below 0.15 ML probability before applying the hybrid logic.
 
----
+The project includes synthetic data. These retrospective results measure the saved benchmark and cannot establish live performance. The older 500-row demonstration and the archived 20-feature replay use different samples.
 
-## 3. Why Machine Learning is Superior
-
-The XGBoost model caught **100%** of all attacks, successfully identifying all **79 evasive transactions** that slipped past the optimized Rule Engine, without triggering any false positives on the 400 legitimate transactions.
-
-### A. Non-Linear Behavioral Analysis
-Instead of looking at the transaction amount in a vacuum, the ML model looks at **contextual feature profiles**. It calculates the Z-Score (how many standard deviations the `$4,775` is from the customer's personal average), velocity volatility, and time gaps. 
-
-### B. No "Hard Thresholds" to Game
-Fraudsters cannot easily "guess" the ML model's limits. While they know that staying under $5,000 avoids a bank's rule engine, they cannot avoid triggering the ML model because the model mathematically flags the transaction's deviance from the victim's historical behavior (the multivariate relationship), regardless of the absolute amount.
-
-### C. Scalability
-As fraud tactics evolve, humans have to manually write and tune new JSON rules (which inevitably overlap and cause false alarms). The XGBoost model continuously learns these new archetypes natively through the Continuous Training MLOps pipeline, requiring zero manual rule intervention.
+[Corrected counts](docs/evaluation/corrected_results.json) | [Replay code](docs/evaluation/evaluate_corrected.py) | [Scoring policy](rules/hard_rules.py) | [Model comparison](model_performance.md)

@@ -2,7 +2,7 @@
 
 The replay used the two frozen models, 12 frozen rules, 306,518 holdout transactions, 1,341 labeled frauds, threshold 0.30 and a retrospective queue of 1,532 alerts. Sorting and tie handling match the original benchmark. The program verifies the full hybrid and standalone model counts against the original results before publishing.
 
-Each row first adds one rule to XGBoost with the hybrid?s normal four-decimal rounding. This isolates the rule from score rounding. The last two columns show the incremental effect of restoring the rule when all other rules are already enabled. Positive queue change means more frauds in the same number of review slots. Overlapping rules make individual contributions non-additive. Matches include transactions XGBoost already detected.
+Each row first adds one rule to XGBoost with the hybrid's normal four-decimal rounding. This isolates the rule from score rounding. The last two columns show the incremental effect of restoring the rule when all other rules are already enabled. Positive queue change means more frauds in the same number of review slots. Overlapping rules make individual contributions non-additive. Matches include transactions XGBoost already detected.
 
 ## Fresh chronological model
 

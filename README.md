@@ -1,112 +1,58 @@
-# FraudShield AI: Enterprise Real-Time Fraud Prevention & Explainable AI
+# Risk Netra AI
 
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.100+-009688?style=flat&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
-[![Streamlit](https://img.shields.io/badge/Streamlit-1.28+-FF4B4B?style=flat&logo=streamlit&logoColor=white)](https://streamlit.io)
-[![Apache Airflow](https://img.shields.io/badge/Apache%20Airflow-2.8+-017CEE?style=flat&logo=apacheairflow&logoColor=white)](https://airflow.apache.org)
-[![Apache Kafka](https://img.shields.io/badge/Kafka%20%2F%20Redpanda-Streaming-ED1C24?style=flat&logo=apachekafka&logoColor=white)](https://redpanda.com)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15-4169E1?style=flat&logo=postgresql&logoColor=white)](https://www.postgresql.org)
-[![XGBoost](https://img.shields.io/badge/XGBoost-Champion%20Model-18534F?style=flat)](https://xgboost.readthedocs.io)
+Risk Netra AI scores payments with XGBoost and configurable fraud rules. Analysts use a Streamlit dashboard to inspect transactions, review cases, adjust rules and manage models. PostgreSQL stores transaction history, scoring decisions and analyst feedback.
 
-An enterprise-grade, high-throughput fraud prevention system that bridges the gap between deterministic regulatory rules and behavioural machine learning through **Corroborated Dual-Signal Arbitration**.
+## Evaluation
 
-On a chronological holdout of **306,518 transactions**, standalone XGBoost caught **1,339 of 1,341 frauds** in a simulated queue of 1,532 reviews. The hybrid caught 1,312 at the same capacity. [Evaluation report](docs/evaluation/README.md)
+The corrected offline replay covered **306,369 transactions** with **1,337 labeled frauds**. The benchmark uses historical project data, including synthetic examples, and a separately fitted 23-feature model.
 
----
-
-## 🏛️ System Architecture
-
-```
-                       ┌─────────────────────────────────────────┐
-                       │   Ingestion (HTTP REST / Kafka Topic)   │
-                       └────────────────────┬────────────────────┘
-                                            │
-                     ┌──────────────────────┴──────────────────────┐
-                     ▼                                             ▼
-          ┌─────────────────────┐                       ┌─────────────────────┐
-          │  Rule Engine (JSON) │                       │  XGBoost ML Engine  │
-          │  - Velocity checks  │                       │  - 22 rolling feats │
-          │  - Hard compliance  │                       │  - Behavioral drift │
-          └──────────┬──────────┘                       └──────────┬──────────┘
-                     │                                             │
-                     └──────────────────────┬──────────────────────┘
-                                            ▼
-                         ┌─────────────────────────────────────┐
-                         │  Corroborated Dual-Signal Arbitrator │
-                         │  - Hard Rules: Reject immediately   │
-                         │  - Soft Rules: Require ML >= 0.15   │
-                         └──────────────────┬──────────────────┘
-                                            │
-                        ┌───────────────────┴───────────────────┐
-                        ▼                                       ▼
-             ┌─────────────────────┐                 ┌─────────────────────┐
-             │   Streamlit Web UI  │                 │ PostgreSQL & Airflow│
-             │   Case Mgmt / SHAP  │                 │ Continuous Learning │
-             └─────────────────────┘                 └─────────────────────┘
-```
-
----
-
-## ⚡ Key Highlights & Innovations
-
-1. **Corroborated Dual-Signal Arbitration**:
-   * Traditional naive rule-fusions (`max(rule, ml)`) spike false positives because static heuristics (e.g. late-night shopping) trigger on thousands of innocent users.
-   * FraudShield divides rules into **Hard Rules** (high velocity spikes, international AML limits) and **Soft Rules** (contextual warnings). Soft rules only escalate when corroborated by ML ($\text{score} \ge 0.15$), cutting false alarms from 65,782 to 264 at the 0.30 threshold on the historical benchmark.
-
-2. **Sub-Millisecond Inference & SHAP Explainability**:
-   * Sub-10ms end-to-end evaluation latency.
-   * Integrated TreeSHAP waterfall feature contributions returned directly to fraud analysts.
-
-3. **Continuous Retraining with Zero-Downtime Hot Swapping**:
-   * Apache Airflow computes rolling profile features daily at 00:00 IST. Champion XGBoost retraining is scheduled for Sundays at 00:00 IST and waits for that morning's feature build to pass verification.
-   * The Investigation Desk saves analyst identity, evidence, and outcome in `transaction_reviews`. Reopening removes the label from eligibility until the next resolution. Earlier reviews remain available for audit.
-   * Training uses historical labels and the latest confirmed review on each closed live case. Unreviewed and inconclusive payments contribute to customer history only. MLflow records the number of reviewed live examples. Validation uses a chronological holdout before the deployment model is fitted on all eligible labels.
-
-   * Atomic in-memory model hot-swap (`/reload_model`) without dropping open customer connections.
-
-4. **Event-Driven Streaming Architecture**:
-   * Full support for Kafka / Redpanda streaming producers and consumers for microsecond batching.
-
-5. **Multi-Page Analyst Command Center**:
-   * **Live Feed**: Real-time traffic radar, velocity surges, risk distributions.
-   * **Customer History**: 7d / 14d / 30d / 90d spending profile analysis.
-   * **Case Management**: Workflow queue to approve, reject, or request OTP/email verification.
-   * **Rule Configurator**: Live no-code threshold tweaking without redeployment.
-   * **Model Management**: Drift observability, feature importance curves, and confusion matrix reports.
-
----
-
-## 📊 Benchmark & Evaluation Results (306,518 Test Transactions)
-
-At a fixed score threshold of 0.30, the independently fitted benchmark model produced the following offline results.
-
-| Policy | Precision | Recall | False alerts |
+| Policy | Fraud caught at 0.30 | False alerts at 0.30 | Fraud caught in 1,532 reviews |
 |---|---:|---:|---:|
-| Rules | 0.91% | 45.12% | 65,782 |
-| XGBoost | 100.00% | 98.06% | 0 |
-| Naive maximum | 1.97% | 98.36% | 65,782 |
-| Hybrid | 83.28% | 98.06% | 264 |
+| Rules | 638 | 71,460 | 23 |
+| XGBoost | 1,310 | 72 | 1,326 |
+| Maximum of both scores | 1,329 | 71,513 | 1,303 |
+| Hybrid | 1,313 | 329 | 1,304 |
 
----
+At the fixed threshold, hybrid scoring caught three additional frauds over XGBoost at a cost of 257 extra false alerts. With a fixed number of reviews, XGBoost caught the most frauds. Live results depend on the model, rules and incoming transactions.
 
-## 🛠️ Tech Stack
+- [Rules vs. ML](rules_vs_ml_comparison.md) covers thresholds, review capacity and the experimental international rule.
+- [Model comparison](model_performance.md) covers logistic regression, random forest, XGBoost and the version 6 model metadata.
+- [Evaluation methods](docs/evaluation/README.md) includes reproduction steps and archived experiments.
 
-* **API & Scoring**: FastAPI, Uvicorn (ASGI), Pydantic
-* **Machine Learning**: XGBoost, Scikit-Learn, SHAP, NumPy, Pandas
-* **Database & Feature Store**: PostgreSQL 15, SQLAlchemy, Psycopg2
-* **Data Streaming**: Apache Kafka / Redpanda, `kafka-python`
-* **Pipelines & Orchestration**: Apache Airflow 2.8+ (LocalExecutor)
-* **Frontend**: Streamlit multi-page dashboard, Plotly, Altair
-* **Containerization**: Docker & Docker Compose
+## How a payment is scored
 
----
+1. The payment gateway forwards an authenticated request to FastAPI. The rule engine reads active PostgreSQL rules and builds a snapshot of customer history, transaction velocity and spending patterns.
+2. XGBoost scores the snapshot using the feature order in the model metadata. The API also generates SHAP explanations when available.
+3. The [hybrid policy](rules/hard_rules.py) takes the higher score when a hard rule matches, a raw rule impact reaches 80, or a normalized rule score of at least 0.30 has ML support of at least 0.15. Otherwise it uses the ML score.
+4. The API blocks payments at a final score of 0.70, at 0.50 with a hard match, or at a raw rule impact of 100 or higher. Remaining scores of at least 0.30 go to review. Lower scores pass.
+5. The dashboard records analyst decisions and case reopens. Training uses historical labels and eligible confirmed reviews. Unresolved transactions can still contribute to customer history.
 
-## 🚀 Quickstart & Setup
+The separate [Kafka consumer](services/kafka_consumer.py) uses the higher of the normalized rule score and the ML score, rounded to four decimals. Its decisions can differ from the HTTP API.
 
-### Prerequisites
-* [Docker Desktop](https://www.docker.com/products/docker-desktop/) installed and running.
-* At least 6GB RAM allocated to Docker.
+## Project structure
 
-### 1. Clone & Launch Stack
+| Path | Purpose |
+|---|---|
+| [app/](app/) | FastAPI routes, database models, email polling, feature builds, model snapshots, training worker and XGBoost training |
+| [UI/](UI/) | Dashboard authentication, review storage, email verification and six pages for live activity, customer history, cases, rules, artifacts and models |
+| [rules/](rules/) | Starter JSON rules, database rule evaluation and hybrid scoring |
+| [ml_features/](ml_features/) | Point-in-time features, observations, SHAP, SQL, champion model and metadata |
+| [model_training/](model_training/) | Exploratory analysis, model notebooks and archived artifacts |
+| [dags/](dags/) | Daily feature build at midnight IST and Sunday retraining after feature verification |
+| [services/](services/) | Kafka topic setup, producer, consumer and benchmark client |
+| [scripts/](scripts/) | Demo generation, rule migration, comparison utilities and regression tests |
+| [test_data/](test_data/) | Sample payments, customer scenarios and benchmark CSVs |
+| [vpn/](vpn/) and [monitoring/](monitoring/) | Tailscale forwarding, Nginx payment access, Docker log access and Airflow log collection |
+| [docs/](docs/) and [eval.py](eval.py) | Project page, corrected evaluation, frozen rules and archived replay |
+| [Dockerfile](Dockerfile), [Compose](docker-compose.yml), [dependencies](requirements.txt) | Container build, service configuration and Python packages |
+| [.devcontainer/](.devcontainer/) | Development container settings |
+| [Postman collection](Fraud%20Detection%20API.postman_collection.json) and [architecture whitepaper](System_Architecture_Whitepaper.pdf) | API examples and design background |
+
+## Local setup
+
+Use Docker Compose, Git, Bash or Git Bash, OpenSSL and a Tailscale account. The Compose file includes development database credentials. Keep local email credentials in the ignored `app/.env` file.
+
+### Clone and start the core services
 ```bash
 git clone https://github.com/Vivek2005-sys/Hybrid-ML-based-Fraud-Detection-system-.git
 cd Hybrid-ML-based-Fraud-Detection-system-
@@ -121,11 +67,53 @@ printf 'payment:%s\n' "$(openssl passwd -6 -stdin < .local-secrets/payment-passw
 chmod 700 .local-secrets
 chmod 644 .local-secrets/payment.htpasswd
 
-# Start all containers in background
 # For email verification, set SENDER_EMAIL and SENDER_PASSWORD in app/.env after copying.
 cp -n app/.env.example app/.env
-docker compose up -d
+docker compose up -d --build db api training-worker dashboard dashboard-vpn payment-gateway mlflow
+docker compose ps
 ```
+
+Wait for the API to create the application tables. Check the internal health endpoint from the API container.
+
+```bash
+docker compose exec api python -c "from urllib.request import urlopen; print(urlopen('http://127.0.0.1:8000/').read())"
+```
+
+On a fresh database, load starter rules with `docker compose exec api python scripts/migrate_rules.py`. **This replaces existing rules.** The dashboard initializes its authentication schema when opened. Register an analyst account there. Historical transactions and the benchmark database are separate from the included demo CSVs.
+
+### Connect and score a payment
+
+Run `docker compose logs dashboard-vpn` and follow the Tailscale sign-in link on first use. From a device on the same network with MagicDNS, open [the dashboard](http://risknetra-dashboard:8501). The gateway accepts only authenticated `POST /score` requests. Use the password in `.local-secrets/payment-password` when prompted.
+
+```bash
+curl -u payment -H 'Content-Type: application/json' \
+  -d '{"customer_id":6012,"amount":75000,"txn_type":"UPI","merchant":"Demo Shop","merchant_category":"Luxury Goods","is_active_vpn":true,"is_international":false}' \
+  http://risknetra-dashboard:8000/score
+```
+
+Use a customer ID from your database. The response includes `final_score`, `results.final_action`, `results.ml_fraud_score`, `results.max_rule_score`, triggered rules, model version and explanation fields. The Postman collection also includes internal API routes that the gateway does not expose.
+
+### Optional services
+
+- **Airflow** requires a separate `airflow_db` database, schema migration and an Airflow user. On a new database volume, run the following once.
+
+```bash
+docker compose exec db createdb -U fraud_user airflow_db
+docker compose run --rm airflow-webserver airflow db migrate
+docker compose run --rm airflow-webserver airflow users create --username admin --firstname Local --lastname Admin --role Admin --email admin@example.com
+docker compose up -d airflow-webserver airflow-scheduler airflow-task-logs
+```
+
+- **Redpanda** starts with `docker compose up -d kafka`. The Python clients under `services/` run separately and require `kafka-python` and access to the broker.
+- **Container logs** start with `docker compose up -d log-reader log-viewer`.
+
+| Service | Address |
+|---|---|
+| PostgreSQL | `127.0.0.1:5433` on the host, `db:5432` inside Compose |
+| MLflow | http://127.0.0.1:5000 |
+| Airflow | http://127.0.0.1:8080 |
+| Redpanda | `kafka:29092` inside Compose |
+| Dozzle | http://127.0.0.1:8888 |
 
 ### Monitoring logs
 
@@ -144,105 +132,3 @@ To trace one payment request, copy `X-Request-ID` from its Postman response head
 ```powershell
 docker compose logs --since 1h payment-gateway api | Select-String -SimpleMatch '<request-id>'
 ```
-
-## 2. Verify Services
-| Service | URL | Default Port |
-|---|---|---|
-| **Investigator UI** | VPN only: `http://risknetra-dashboard:8501` (Tailscale MagicDNS) | `8501` |
-| **Payment API** | VPN only: `POST http://risknetra-dashboard:8000/score` (HTTP Basic user `payment`) | `8000` |
-| **Airflow Webserver** | [http://localhost:8080](http://localhost:8080) | `8080` (airflow / airflow) |
-| **MLflow** | Host only: `http://127.0.0.1:5000` | `5000` |
-| **PostgreSQL** | Desktop pgAdmin: `127.0.0.1:5433`; Docker: `db:5432` | Host loopback / internal |
-| **Kafka** | Docker network: `kafka:29092` | Internal |
-
----
-
-## 📬 API Usage & Payload Specifications
-
-### 1. Scoring a Transaction (`POST /score`)
-```json
-POST http://risknetra-dashboard:8000/score
-Authorization: Basic <base64 of payment:password>
-Content-Type: application/json
-
-{
-  "customer_id": 6012,
-  "amount": 75000.0,
-  "txn_type": "UPI",
-  "merchant": "Luxury Jewelers",
-  "merchant_category": "Luxury Goods",
-  "is_active_vpn": true,
-  "is_international": false,
-  "transaction_date": "2026-11-29T02:30:00"
-}
-```
-
-#### Sample Response:
-```json
-{
-  "customer_id": 6012,
-  "amount": 75000.0,
-  "final_score": 0.88,
-  "results": {
-    "action": "BLOCK",
-    "risk_level": "CRITICAL",
-    "rule_score": 0.85,
-    "ml_score": 0.89,
-    "triggered_rules": [
-      {
-        "rule_id": "High_Value_Risky_Category",
-        "rule_name": "High Value in High Risk Category",
-        "score_impact": 0.85
-      }
-    ],
-    "shap_contributions": {
-      "amount": "+0.32",
-      "is_active_vpn": "+0.18",
-      "last7days_amount_sum": "+0.24"
-    }
-  }
-}
-```
-
-### 2. Testing with Postman
-A pre-built, updated Postman collection is included in the root directory:
-* Import `Fraud Detection API.postman_collection.json` into Postman.
-* Contains sample requests for **Health Checks**, **Customer CRUD**, **Transaction Scoring**, **Feature Precomputation**, and **Model Reloading**.
-
----
-
-## 📂 Repository Structure
-
-```text
-├── app/                  # FastAPI scoring service, DB connector, and models
-│   ├── main.py           # Core endpoints & corroborated dual-signal arbitrator
-│   ├── compute_features.py # Feature store rolling window calculation
-│   ├── train_xgboost.py  # Model continuous retraining pipeline
-│   ├── database.py       # SQLAlchemy engine & pool management
-│   └── models.py         # DB schema definitions
-├── dags/                 # Apache Airflow scheduled workflows
-│   ├── features_computation_dag.py # Daily 00:00 IST profile precomputation
-│   └── fraud_retraining_dag.py     # Sunday 00:00 IST XGBoost retraining
-├── services/             # Kafka / Redpanda streaming components
-│   ├── kafka_producer.py # High-volume transaction stream generator
-│   ├── kafka_consumer.py # Real-time event scoring pipeline
-│   ├── create_topics.py  # Topic provisioning
-│   └── run_benchmark.py  # Performance benchmarking script
-├── rules/                # Deterministic JSON Logic rules
-│   ├── rules.json        # Rule definitions & score impacts
-│   └── rule_engine.py    # Sub-millisecond evaluation engine
-├── ml_features/          # Champion model artifacts & metadata
-│   ├── champion_model.pkl# Pre-trained production model
-│   └── model_metadata.json# 22-feature production schema
-├── UI/                   # Streamlit Multi-Page Analyst Workbench
-│   ├── main.py           # System status & KPI overview
-│   └── pages/            # Live Feed, History, Cases, Rules, Artifacts, Models
-├── eval.py               # 306k test transaction evaluation script
-├── docker-compose.yml    # Full stack container orchestration
-└── Dockerfile            # Production FastAPI container specification
-```
-
----
-
-## 📜 License
-This project is licensed under the MIT License. Developed for research and enterprise fraud prevention.

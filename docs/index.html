@@ -43,7 +43,7 @@
             <ul class="space-y-4 text-slate-300">
                 <li class="flex items-start">
                     <span class="text-indigo-400 mr-2">✓</span>
-                    <span><strong>Dual-Engine Core:</strong> Parallel evaluation using a hard-coded JSON Rule Engine and a behavioral XGBoost model.</span>
+                    <span><strong>Dual-Engine Core:</strong> Database-backed JSON rules and a behavioral XGBoost model score each transaction.</span>
                 </li>
                 <li class="flex items-start">
                     <span class="text-indigo-400 mr-2">✓</span>
@@ -59,23 +59,23 @@
         <!-- Metrics -->
         <div class="glass-panel p-8 rounded-2xl">
             <h3 class="text-2xl font-bold mb-4 text-indigo-400">Performance Metrics</h3>
-            <p class="text-slate-300 mb-6">Tested against a live database of evasive fraud designed to bypass standard rule thresholds.</p>
+            <p class="text-slate-300 mb-6">Offline replay of 306,369 transactions with 1,337 labeled frauds at a score threshold of 0.30.</p>
             <div class="grid grid-cols-2 gap-4 text-center">
                 <div class="bg-slate-800/50 p-4 rounded-xl border border-slate-700">
-                    <div class="text-3xl font-bold text-white mb-1">100%</div>
-                    <div class="text-sm text-slate-400">ML Recall (Evasive Fraud)</div>
+                    <div class="text-3xl font-bold text-white mb-1">97.98%</div>
+                    <div class="text-sm text-slate-400">XGBoost recall</div>
                 </div>
                 <div class="bg-slate-800/50 p-4 rounded-xl border border-slate-700">
-                    <div class="text-3xl font-bold text-white mb-1">0%</div>
-                    <div class="text-sm text-slate-400">Rules Recall (Missed)</div>
+                    <div class="text-3xl font-bold text-white mb-1">47.72%</div>
+                    <div class="text-sm text-slate-400">Rules recall</div>
                 </div>
                 <div class="bg-slate-800/50 p-4 rounded-xl border border-slate-700">
-                    <div class="text-3xl font-bold text-white mb-1">0</div>
-                    <div class="text-sm text-slate-400">False Positives</div>
+                    <div class="text-3xl font-bold text-white mb-1">72</div>
+                    <div class="text-sm text-slate-400">XGBoost false alerts</div>
                 </div>
                 <div class="bg-slate-800/50 p-4 rounded-xl border border-slate-700">
-                    <div class="text-3xl font-bold text-white mb-1">&lt; 50ms</div>
-                    <div class="text-sm text-slate-400">Inference Latency</div>
+                    <div class="text-3xl font-bold text-white mb-1">98.20%</div>
+                    <div class="text-sm text-slate-400">Hybrid recall</div>
                 </div>
             </div>
         </div>
