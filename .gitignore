@@ -23,3 +23,13 @@ Thumbs.db
 Vivek_Puspalak_Resume_Updated.pdf
 vista_readme.txt
 app/ml_features/
+mlruns/
+
+.local-secrets/
+ml_features/versions/
+
+# Local presentation drafts and debugging exports
+/poster/
+/test_data/data-*.csv
+/test_data/6017_cust.csv
+/test_data/error debugging.txt

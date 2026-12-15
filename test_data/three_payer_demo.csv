@@ -1,0 +1,4 @@
+customer_id,amount,merchant,txn_type,merchant_category,is_active_vpn,is_international,transaction_date
+910101,95,Daily Market,UPI,Groceries,false,false,2026-12-12T14:15:00
+910102,68000,Overseas Electronics,Credit Card,Electronics,false,true,2026-12-12T13:00:00
+910103,9990,Phone Store,UPI,Electronics,false,false,2026-12-12T13:00:00

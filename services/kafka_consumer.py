@@ -27,7 +27,7 @@ from app.database import SessionLocal
 from app import models
 from rules import rule_engine
 
-BOOTSTRAP_SERVERS = "localhost:9092"
+BOOTSTRAP_SERVERS = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "kafka:29092")
 RAW_TOPIC = "transactions.raw"
 SCORED_TOPIC = "transactions.scored"
 ALERTS_TOPIC = "transactions.alerts"
@@ -67,14 +67,9 @@ class ScoringConsumer:
         )
 
         # Load ML Artifacts
-        model_path = os.path.join("app", "ml_features", "champion_model.pkl")
-        meta_path = os.path.join("app", "ml_features", "model_metadata.json")
-
-        print(f"[INIT] Loading XGBoost champion model from {model_path}...")
-        self.ml_model = joblib.load(model_path)
-        with open(meta_path, "r") as f:
-            self.metadata = json.load(f)
-        self.feature_cols = self.metadata.get("feature_cols", [])
+        from app.model_snapshot import load_snapshot
+        self.ml_model, self.metadata, self.model_identity = load_snapshot("ml_features")
+        self.feature_cols = self.metadata["feature_cols"]
 
         # Try to load SHAP explainer
         explainer_path = os.path.join("app", "ml_features", "shap_explainer.pkl")
@@ -100,6 +95,7 @@ class ScoringConsumer:
         )
 
         # 2. ML Champion evaluation
+        model_version = None
         ml_score = 0.0
         ml_explanation = []
         ml_narrative = "Explainability skipped."
@@ -124,6 +120,7 @@ class ScoringConsumer:
                 X_input = df_input[self.feature_cols].astype(float)
                 probs = self.ml_model.predict_proba(X_input)
                 ml_score = float(probs[0][1])
+                model_version = self.model_identity
 
                 # SHAP Explanation if available
                 if self.explainer:
@@ -152,6 +149,7 @@ class ScoringConsumer:
             final_risk = "LOW"
 
         result = {
+            "model_version": model_version,
             "transaction_id": txn_dict.get("transaction_id", "N/A"),
             "customer_id": txn.customer_id,
             "amount": txn.amount,

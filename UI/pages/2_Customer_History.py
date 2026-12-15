@@ -47,6 +47,8 @@ if "history_view" not in st.session_state:
     st.session_state["history_view"] = "overview"
 
 def get_db_url():
+    if os.getenv("DATABASE_URL"):
+        return os.environ["DATABASE_URL"]
     if "DATABASE_URL" in st.secrets:
         return st.secrets["DATABASE_URL"]
     return os.getenv("DATABASE_URL", "postgresql+psycopg2://fraud_user:securepassword@localhost:5433/fraud_db")

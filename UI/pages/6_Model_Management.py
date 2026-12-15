@@ -107,6 +107,8 @@ st.markdown("<div class='main-header'>Model Management</div>", unsafe_allow_html
 st.markdown("<div class='sub-header'>Continuous dynamic retraining and pipeline orchestration for the Champion XGBoost fraud model.</div>", unsafe_allow_html=True)
 
 def get_db_url():
+    if os.getenv("DATABASE_URL"):
+        return os.environ["DATABASE_URL"]
     if "DATABASE_URL" in st.secrets:
         return st.secrets["DATABASE_URL"]
     return os.getenv("DATABASE_URL", "postgresql+psycopg2://fraud_user:securepassword@db:5432/fraud_db")
@@ -207,12 +209,13 @@ with col_right:
             <div style='display: flex; justify-content: space-between; align-items: center;'>
                 <div>
                     <div style='font-size: 15px; font-weight: 700; color: #93c5fd; font-family: ui-monospace, monospace;'>fraud_continuous_retraining_dag</div>
-                    <div style='font-size: 12px; color: #8892b0; margin-top: 4px;'>Schedule: <b>0 0 * * *</b> (Daily at 12:00 AM Midnight)</div>
+                    <div style='font-size: 12px; color: #8892b0; margin-top: 4px;'>Schedule: <b>0 0 * * 0</b> (Sunday at 00:00 IST)</div>
                 </div>
                 <div style='font-size: 11px; background: #0e3725; color: #4ade80; border: 1px solid #1f5333; padding: 4px 8px; border-radius: 4px; font-weight: 600;'>SCHEDULED</div>
             </div>
             <div style='margin-top: 10px; font-size: 12px;'>
-                <a href='http://localhost:8080' target='_blank' style='color: #818cf8; text-decoration: none; font-weight: 600;'>↗ Open Apache Airflow Webserver (port 8080)</a>
+                <a href='http://localhost:8080' target='_blank' style='color: #818cf8; text-decoration: none; font-weight: 600;'>↗ Open Apache Airflow Webserver (port 8080)</a><br>
+                <a href='http://localhost:5000' target='_blank' style='color: #38bdf8; text-decoration: none; font-weight: 600;'>↗ Open MLflow Model Registry (port 5000)</a>
             </div>
         </div>
         """, unsafe_allow_html=True)

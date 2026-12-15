@@ -1,0 +1,442 @@
+{
+  "holdout": {
+    "rounding_only": {
+      "extra_frauds": 0,
+      "extra_false_alerts": 0,
+      "queue_frauds_gained": 0,
+      "queue_frauds_displaced": 3
+    },
+    "all_rules": {
+      "extra_frauds": 0,
+      "extra_false_alerts": 264,
+      "queue_frauds_gained": 0,
+      "queue_frauds_displaced": 24
+    },
+    "rules": [
+      {
+        "rule": "Amount greater than 50000 within 1 hr",
+        "matches": 0,
+        "fraud_matches": 0,
+        "alone": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        },
+        "marginal": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        }
+      },
+      {
+        "rule": "Credit_Card_Or_Crypto_Risk",
+        "matches": 378,
+        "fraud_matches": 378,
+        "alone": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        },
+        "marginal": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        }
+      },
+      {
+        "rule": "Dormant_High_Value_Transaction",
+        "matches": 0,
+        "fraud_matches": 0,
+        "alone": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        },
+        "marginal": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        }
+      },
+      {
+        "rule": "High_30D_Average_Spend",
+        "matches": 0,
+        "fraud_matches": 0,
+        "alone": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        },
+        "marginal": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        }
+      },
+      {
+        "rule": "High_7D_Total_Spend",
+        "matches": 0,
+        "fraud_matches": 0,
+        "alone": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        },
+        "marginal": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        }
+      },
+      {
+        "rule": "High_Value_Risky_Category",
+        "matches": 470,
+        "fraud_matches": 378,
+        "alone": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 92,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 4
+        },
+        "marginal": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 87,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 11
+        }
+      },
+      {
+        "rule": "High_Velocity_Window",
+        "matches": 185,
+        "fraud_matches": 2,
+        "alone": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        },
+        "marginal": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        }
+      },
+      {
+        "rule": "International_High_Limit",
+        "matches": 207,
+        "fraud_matches": 50,
+        "alone": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 157,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 7
+        },
+        "marginal": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 152,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 20
+        }
+      },
+      {
+        "rule": "Late_Night_Transaction",
+        "matches": 63850,
+        "fraud_matches": 269,
+        "alone": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        },
+        "marginal": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        }
+      },
+      {
+        "rule": "Night_Owl_VPN",
+        "matches": 10174,
+        "fraud_matches": 123,
+        "alone": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        },
+        "marginal": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        }
+      },
+      {
+        "rule": "Velocity_Amount",
+        "matches": 398,
+        "fraud_matches": 378,
+        "alone": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 20,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        },
+        "marginal": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 20,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        }
+      },
+      {
+        "rule": "VPN_International_Mismatch",
+        "matches": 2426,
+        "fraud_matches": 39,
+        "alone": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        },
+        "marginal": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        }
+      }
+    ]
+  },
+  "archived": {
+    "rounding_only": {
+      "extra_frauds": 0,
+      "extra_false_alerts": 0,
+      "queue_frauds_gained": 0,
+      "queue_frauds_displaced": 0
+    },
+    "all_rules": {
+      "extra_frauds": 3,
+      "extra_false_alerts": 262,
+      "queue_frauds_gained": 0,
+      "queue_frauds_displaced": 14
+    },
+    "rules": [
+      {
+        "rule": "Amount greater than 50000 within 1 hr",
+        "matches": 0,
+        "fraud_matches": 0,
+        "alone": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        },
+        "marginal": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        }
+      },
+      {
+        "rule": "Credit_Card_Or_Crypto_Risk",
+        "matches": 378,
+        "fraud_matches": 378,
+        "alone": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        },
+        "marginal": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        }
+      },
+      {
+        "rule": "Dormant_High_Value_Transaction",
+        "matches": 0,
+        "fraud_matches": 0,
+        "alone": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        },
+        "marginal": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        }
+      },
+      {
+        "rule": "High_30D_Average_Spend",
+        "matches": 0,
+        "fraud_matches": 0,
+        "alone": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        },
+        "marginal": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        }
+      },
+      {
+        "rule": "High_7D_Total_Spend",
+        "matches": 0,
+        "fraud_matches": 0,
+        "alone": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        },
+        "marginal": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        }
+      },
+      {
+        "rule": "High_Value_Risky_Category",
+        "matches": 470,
+        "fraud_matches": 378,
+        "alone": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 90,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        },
+        "marginal": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 85,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 14
+        }
+      },
+      {
+        "rule": "High_Velocity_Window",
+        "matches": 185,
+        "fraud_matches": 2,
+        "alone": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        },
+        "marginal": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        }
+      },
+      {
+        "rule": "International_High_Limit",
+        "matches": 207,
+        "fraud_matches": 50,
+        "alone": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 157,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        },
+        "marginal": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 152,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 14
+        }
+      },
+      {
+        "rule": "Late_Night_Transaction",
+        "matches": 63850,
+        "fraud_matches": 269,
+        "alone": {
+          "extra_frauds": 3,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        },
+        "marginal": {
+          "extra_frauds": 2,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        }
+      },
+      {
+        "rule": "Night_Owl_VPN",
+        "matches": 10174,
+        "fraud_matches": 123,
+        "alone": {
+          "extra_frauds": 1,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        },
+        "marginal": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 1,
+          "queue_frauds_displaced": 0
+        }
+      },
+      {
+        "rule": "Velocity_Amount",
+        "matches": 398,
+        "fraud_matches": 378,
+        "alone": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 20,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        },
+        "marginal": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 20,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        }
+      },
+      {
+        "rule": "VPN_International_Mismatch",
+        "matches": 2426,
+        "fraud_matches": 39,
+        "alone": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        },
+        "marginal": {
+          "extra_frauds": 0,
+          "extra_false_alerts": 0,
+          "queue_frauds_gained": 0,
+          "queue_frauds_displaced": 0
+        }
+      }
+    ]
+  }
+}

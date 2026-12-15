@@ -2,10 +2,23 @@ import streamlit as st
 
 # Configure the page settings globally for the whole app
 st.set_page_config(
-    page_title="Fraud Detection Portal",
+    page_title="Risk Netra AI",
     page_icon="🛡️",
     layout="wide"
 )
+
+from dashboard_auth import login_page
+
+if not st.session_state.get("account"):
+    st.navigation([st.Page(login_page, title="Sign in", default=True)], position="hidden").run()
+    st.stop()
+
+with st.sidebar:
+    st.text(st.session_state["account"]["name"])
+    st.caption(st.session_state["account"]["email"])
+    if st.button("Sign out"):
+        st.session_state.clear()
+        st.rerun()
 
 # Define the pages (both files live inside the pages/ folder)
 dashboard_page = st.Page(

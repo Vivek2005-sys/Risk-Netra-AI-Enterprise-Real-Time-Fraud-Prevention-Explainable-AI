@@ -1,18 +1,10 @@
+import os
 import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 
-# ==========================================
-# 🛑 CONFIGURATION REQUIRED 🛑
-# ==========================================
-# 1. Replace with the Gmail address you want to send FROM
-SENDER_EMAIL = "fraud.portal.notifications@gmail.com"
-
-# 2. Replace with your 16-character Google App Password (no spaces)
-# How to get an App Password: 
-# Go to Google Account -> Security -> 2-Step Verification -> App Passwords
-SENDER_PASSWORD = "etwflxayopthdjts"
-# ==========================================
+SENDER_EMAIL = os.getenv("SENDER_EMAIL", "")
+SENDER_PASSWORD = os.getenv("SENDER_PASSWORD", "")
 
 def send_verification_email(customer_email, customer_name, transaction_id, amount, txn_type):
     # Format the email content

@@ -6,10 +6,11 @@ Topics:
   - transactions.scored  : Every transaction after ML + Rule scoring (1 partition)
   - transactions.alerts  : Only HIGH/MEDIUM risk transactions - BLOCK and REVIEW (1 partition)
 """
+import os
 from kafka.admin import KafkaAdminClient, NewTopic
 from kafka.errors import TopicAlreadyExistsError
 
-BOOTSTRAP_SERVERS = "localhost:9092"
+BOOTSTRAP_SERVERS = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "kafka:29092")
 
 # Topic definitions: (name, num_partitions, replication_factor)
 # transactions.raw has 3 partitions because:

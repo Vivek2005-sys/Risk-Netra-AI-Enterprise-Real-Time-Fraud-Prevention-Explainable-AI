@@ -1,0 +1,128 @@
+{
+  "matched_rows": 1998,
+  "rows_with_numeric_difference": 1983,
+  "complete_rows": 26,
+  "complete_rows_with_difference": 26,
+  "recorded_model_versions": {
+    "unrecorded": 1995,
+    "2": 3
+  },
+  "feature_schema_version": "5",
+  "features": {
+    "amount": {
+      "different": 0,
+      "absent_at_serving": 0,
+      "missing_in_batch": 0
+    },
+    "is_active_vpn": {
+      "different": 0,
+      "absent_at_serving": 0,
+      "missing_in_batch": 0
+    },
+    "is_international": {
+      "different": 0,
+      "absent_at_serving": 0,
+      "missing_in_batch": 0
+    },
+    "minutes_since_last_txn_clean": {
+      "different": 903,
+      "absent_at_serving": 0,
+      "missing_in_batch": 0
+    },
+    "gap_volatility_5tx_clean": {
+      "different": 1043,
+      "absent_at_serving": 0,
+      "missing_in_batch": 0
+    },
+    "amount_z_score": {
+      "different": 649,
+      "absent_at_serving": 0,
+      "missing_in_batch": 0
+    },
+    "merchant_diversity_7d": {
+      "different": 544,
+      "absent_at_serving": 0,
+      "missing_in_batch": 0
+    },
+    "hour_of_day": {
+      "different": 0,
+      "absent_at_serving": 0,
+      "missing_in_batch": 0
+    },
+    "is_night_txn": {
+      "different": 0,
+      "absent_at_serving": 0,
+      "missing_in_batch": 0
+    },
+    "is_high_risk_category": {
+      "different": 0,
+      "absent_at_serving": 0,
+      "missing_in_batch": 0
+    },
+    "last7days_txn_count": {
+      "different": 1965,
+      "absent_at_serving": 1970,
+      "missing_in_batch": 0
+    },
+    "last7days_amount_avg": {
+      "different": 1964,
+      "absent_at_serving": 1970,
+      "missing_in_batch": 0
+    },
+    "last7days_amount_sum": {
+      "different": 1965,
+      "absent_at_serving": 1970,
+      "missing_in_batch": 0
+    },
+    "last7days_amount_std": {
+      "different": 1909,
+      "absent_at_serving": 1970,
+      "missing_in_batch": 0
+    },
+    "last30days_txn_count": {
+      "different": 1975,
+      "absent_at_serving": 1970,
+      "missing_in_batch": 0
+    },
+    "last30days_amount_avg": {
+      "different": 1974,
+      "absent_at_serving": 1970,
+      "missing_in_batch": 0
+    },
+    "last30days_amount_sum": {
+      "different": 1975,
+      "absent_at_serving": 1970,
+      "missing_in_batch": 0
+    },
+    "last30days_amount_std": {
+      "different": 1931,
+      "absent_at_serving": 1970,
+      "missing_in_batch": 0
+    },
+    "last90days_txn_count": {
+      "different": 1976,
+      "absent_at_serving": 1970,
+      "missing_in_batch": 0
+    },
+    "last90days_amount_avg": {
+      "different": 1976,
+      "absent_at_serving": 1970,
+      "missing_in_batch": 0
+    },
+    "last10days_txn_count": {
+      "different": 1972,
+      "absent_at_serving": 1971,
+      "missing_in_batch": 0
+    },
+    "last14days_txn_count": {
+      "different": 1974,
+      "absent_at_serving": 1971,
+      "missing_in_batch": 0
+    },
+    "last3days_distinct_categories_count": {
+      "different": 1941,
+      "absent_at_serving": 1972,
+      "missing_in_batch": 0
+    }
+  }
+}

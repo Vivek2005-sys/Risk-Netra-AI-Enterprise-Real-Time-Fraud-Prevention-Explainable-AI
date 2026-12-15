@@ -4,12 +4,12 @@ services:
   db:
     image: postgres:15
     container_name: fraud_postgres
+    ports:
+      - "127.0.0.1:5433:5432"
     environment:
       POSTGRES_USER: fraud_user
       POSTGRES_PASSWORD: securepassword
       POSTGRES_DB: fraud_db
-    ports:
-      - "5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     restart: always
@@ -23,8 +23,6 @@ services:
     build: .
     container_name: fraud_fastapi
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --timeout-keep-alive 1200 --timeout-graceful-shutdown 30
-    ports:
-      - "8000:8000"
     volumes:
       - ./app:/app/app
       - ./rules:/app/rules
@@ -33,6 +31,7 @@ services:
       - app/.env
     environment:
       - DATABASE_URL=postgresql+psycopg2://fraud_user:securepassword@db:5432/fraud_db
+      - MLFLOW_TRACKING_URI=http://mlflow:5000
     depends_on:
       db:
         condition: service_healthy
@@ -43,23 +42,64 @@ services:
           memory: 3g         # Cap at 3GB to prevent OOM kill cascades
         reservations:
           memory: 512m
+  training-worker:
+    image: ${COMPOSE_PROJECT_NAME}-api
+    build: .
+    command: uvicorn app.training_worker:app --host 0.0.0.0 --port 8001 --workers 1
+    environment:
+      DATABASE_URL: postgresql+psycopg2://fraud_user:securepassword@db:5432/fraud_db
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      OPENBLAS_NUM_THREADS: 2
+    volumes:
+      - ./app:/app/app
+      - ./ml_features:/app/ml_features
+    depends_on:
+      db:
+        condition: service_healthy
+    cpus: 2
+    mem_limit: 3g
+    restart: unless-stopped
+
   dashboard:
     build: .
     container_name: fraud_dashboard
-    command: streamlit run UI/main.py --server.port=8501 --server.address=0.0.0.0
-    ports:
-      - "8501:8501"
+    command: streamlit run UI/main.py --server.port=8501 --server.address=127.0.0.1
     volumes:
       - ./ml_features:/app/ml_features
       - ./UI:/app/UI
+    env_file:
+      - app/.env
     environment:
       - DATABASE_URL=postgresql+psycopg2://fraud_user:securepassword@db:5432/fraud_db
+      - MLFLOW_TRACKING_URI=http://mlflow:5000
     depends_on:
       db:
         condition: service_healthy
       api:
         condition: service_started
     restart: always
+
+  dashboard-vpn:
+    image: tailscale/tailscale:stable
+    network_mode: service:dashboard
+    environment:
+      TS_HOSTNAME: risknetra-dashboard
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+      TS_AUTH_ONCE: "true"
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - dashboard_vpn_state:/var/lib/tailscale
+      - ./vpn:/config:ro
+    restart: unless-stopped
+
+  payment-gateway:
+    image: nginx:stable-alpine
+    network_mode: service:dashboard
+    volumes:
+      - ./vpn/payment.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./.local-secrets/payment.htpasswd:/etc/nginx/payment.htpasswd:ro
+    restart: unless-stopped
 
   kafka:
     image: redpandadata/redpanda:latest
@@ -68,15 +108,12 @@ services:
       - redpanda
       - start
       - --kafka-addr=internal://0.0.0.0:29092,external://0.0.0.0:9092
-      - --advertise-kafka-addr=internal://kafka:29092,external://localhost:9092
+      - --advertise-kafka-addr=internal://kafka:29092,external://kafka:9092
       - --pandaproxy-addr=0.0.0.0:8082
-      - --advertise-pandaproxy-addr=localhost:8082
+      - --advertise-pandaproxy-addr=kafka:8082
       - --mode=dev-container
       - --smp=1
       - --memory=512M
-    ports:
-      - "9092:9092"
-      - "8082:8082"
     restart: always
 
   airflow-webserver:
@@ -91,7 +128,7 @@ services:
       - AIRFLOW__WEBSERVER__WEB_SERVER_WORKER_TIMEOUT=300
       - AIRFLOW__WEBSERVER__WORKERS=2
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     volumes:
       - ./dags:/opt/airflow/dags
       - ./ml_features:/opt/airflow/ml_features
@@ -125,7 +162,62 @@ services:
       api:
         condition: service_started
 
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.16.2
+    container_name: fraud_mlflow
+    ports:
+      - "127.0.0.1:5000:5000"
+    volumes:
+      - ./mlruns:/mlruns
+    command: >
+      mlflow server
+      --host 0.0.0.0
+      --port 5000
+      --backend-store-uri sqlite:////mlruns/mlflow.db
+      --artifacts-destination /mlruns/artifacts
+      --serve-artifacts
+    restart: always
+
+  airflow-task-logs:
+    image: fluent/fluent-bit:4.2
+    command: ["-c", "/fluent-bit/etc/airflow.conf"]
+    network_mode: none
+    volumes:
+      - airflow_logs:/airflow-logs:ro
+      - task_log_offsets:/offsets
+      - ./monitoring/airflow.conf:/fluent-bit/etc/airflow.conf:ro
+    logging:
+      options:
+        max-size: "20m"
+        max-file: "3"
+    restart: unless-stopped
+
+  log-reader:
+    image: nginx:stable-alpine
+    networks: [log-monitoring]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./monitoring/docker-read.conf:/etc/nginx/nginx.conf:ro
+    restart: unless-stopped
+
+  log-viewer:
+    image: amir20/dozzle:v11.6.1@sha256:9acf3d1fbaa75807432d9c88a66f237b276e587cf02d6b0bcb7cfa8df569f56d
+    networks: [log-monitoring]
+    depends_on: [log-reader]
+    environment:
+      DOZZLE_REMOTE_HOST: tcp://log-reader:2375
+      DOZZLE_FILTER: label=com.docker.compose.project=${COMPOSE_PROJECT_NAME}
+      DOZZLE_NO_ANALYTICS: "true"
+    ports:
+      - "127.0.0.1:8888:8080"
+    restart: unless-stopped
+
+networks:
+  log-monitoring:
+
 volumes:
+  task_log_offsets:
+  dashboard_vpn_state:
   postgres_data:
   kafka_data:
   airflow_logs:

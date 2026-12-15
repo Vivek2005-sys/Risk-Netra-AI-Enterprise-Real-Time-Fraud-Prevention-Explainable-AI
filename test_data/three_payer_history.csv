@@ -1,0 +1,43 @@
+customer_id,amount,merchant,txn_type,merchant_category,is_active_vpn,is_international,transaction_date
+910101,420,Daily Market,UPI,Groceries,false,false,2026-11-28T13:00:00
+910101,480,Daily Market,UPI,Groceries,false,false,2026-11-29T13:00:00
+910101,550,Daily Market,UPI,Groceries,false,false,2026-11-30T13:00:00
+910101,460,Daily Market,UPI,Groceries,false,false,2026-12-01T13:00:00
+910101,500,Daily Market,UPI,Groceries,false,false,2026-12-02T13:00:00
+910101,530,Daily Market,UPI,Groceries,false,false,2026-12-03T13:00:00
+910101,490,Daily Market,UPI,Groceries,false,false,2026-12-04T13:00:00
+910101,420,Daily Market,UPI,Groceries,false,false,2026-12-05T13:00:00
+910101,480,Daily Market,UPI,Groceries,false,false,2026-12-06T13:00:00
+910101,550,Daily Market,UPI,Groceries,false,false,2026-12-07T13:00:00
+910101,460,Daily Market,UPI,Groceries,false,false,2026-12-08T13:00:00
+910101,500,Daily Market,UPI,Groceries,false,false,2026-12-09T13:00:00
+910101,530,Daily Market,UPI,Groceries,false,false,2026-12-10T13:00:00
+910101,490,Daily Market,UPI,Groceries,false,false,2026-12-11T13:00:00
+910102,700,Local Market,UPI,Groceries,false,false,2026-11-28T13:00:00
+910102,850,Local Market,UPI,Groceries,false,false,2026-11-29T13:00:00
+910102,900,Local Market,UPI,Groceries,false,false,2026-11-30T13:00:00
+910102,650,Local Market,UPI,Groceries,false,false,2026-12-01T13:00:00
+910102,750,Local Market,UPI,Groceries,false,false,2026-12-02T13:00:00
+910102,850,Local Market,UPI,Groceries,false,false,2026-12-03T13:00:00
+910102,900,Local Market,UPI,Groceries,false,false,2026-12-04T13:00:00
+910102,700,Local Market,UPI,Groceries,false,false,2026-12-05T13:00:00
+910102,850,Local Market,UPI,Groceries,false,false,2026-12-06T13:00:00
+910102,900,Local Market,UPI,Groceries,false,false,2026-12-07T13:00:00
+910102,650,Local Market,UPI,Groceries,false,false,2026-12-08T13:00:00
+910102,750,Local Market,UPI,Groceries,false,false,2026-12-09T13:00:00
+910102,850,Local Market,UPI,Groceries,false,false,2026-12-10T13:00:00
+910102,900,Local Market,UPI,Groceries,false,false,2026-12-11T13:00:00
+910103,80,College Canteen,UPI,Food & Dining,false,false,2026-11-28T13:00:00
+910103,120,College Canteen,UPI,Food & Dining,false,false,2026-11-29T13:00:00
+910103,90,College Canteen,UPI,Food & Dining,false,false,2026-11-30T13:00:00
+910103,110,College Canteen,UPI,Food & Dining,false,false,2026-12-01T13:00:00
+910103,95,College Canteen,UPI,Food & Dining,false,false,2026-12-02T13:00:00
+910103,105,College Canteen,UPI,Food & Dining,false,false,2026-12-03T13:00:00
+910103,100,College Canteen,UPI,Food & Dining,false,false,2026-12-04T13:00:00
+910103,80,College Canteen,UPI,Food & Dining,false,false,2026-12-05T13:00:00
+910103,120,College Canteen,UPI,Food & Dining,false,false,2026-12-06T13:00:00
+910103,90,College Canteen,UPI,Food & Dining,false,false,2026-12-07T13:00:00
+910103,110,College Canteen,UPI,Food & Dining,false,false,2026-12-08T13:00:00
+910103,95,College Canteen,UPI,Food & Dining,false,false,2026-12-09T13:00:00
+910103,105,College Canteen,UPI,Food & Dining,false,false,2026-12-10T13:00:00
+910103,100,College Canteen,UPI,Food & Dining,false,false,2026-12-11T13:00:00

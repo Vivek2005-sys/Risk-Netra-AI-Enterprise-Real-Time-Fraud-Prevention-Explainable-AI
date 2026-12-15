@@ -15,7 +15,7 @@ if not DATABASE_URL:
     DATABASE_URL = "postgresql+psycopg2://fraud_user:securepassword@localhost:5433/fraud_db"
 
 # Create the SQLAlchemy engine
-engine = create_engine(DATABASE_URL)
+engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 
 # Create a session factory
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)

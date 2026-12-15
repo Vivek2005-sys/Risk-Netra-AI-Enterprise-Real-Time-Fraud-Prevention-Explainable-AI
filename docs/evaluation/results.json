@@ -1,0 +1,225 @@
+{
+  "train_rows": 1226071,
+  "train_frauds": 4648,
+  "test_rows": 306518,
+  "test_frauds": 1341,
+  "cutoff": "2026-07-22 10:30:42.369589",
+  "end": "2026-10-03 13:06:48.369589",
+  "threshold": 0.3,
+  "review_budget": 1532,
+  "review_fraction": 0.005,
+  "feature_columns": [
+    "amount",
+    "is_active_vpn",
+    "is_international",
+    "minutes_since_last_txn_clean",
+    "gap_volatility_5tx_clean",
+    "amount_z_score",
+    "merchant_diversity_7d",
+    "hour_of_day",
+    "is_night_txn",
+    "is_high_risk_category",
+    "p7d_txn_count",
+    "p7d_avg_amount",
+    "p7d_sum_amount",
+    "p7d_std_amount",
+    "p30d_txn_count",
+    "p30d_avg_amount",
+    "p30d_sum_amount",
+    "p30d_std_amount",
+    "p90d_txn_count",
+    "p90d_avg_amount"
+  ],
+  "xgboost_version": "2.1.4",
+  "hard_rule_names": [
+    "High_Value_Risky_Category",
+    "International_High_Limit",
+    "Velocity_Amount"
+  ],
+  "hashes": {
+    "xgb_fraud_model.pkl": "7a5d00d5e24c55465bb35a3bb3f19be8ddf69b6bd609585c576ba5693ed1c6f3",
+    "xgb_fraud_model_metadata.json": "7f03b7b15d20f4b1132491df55471877649e5c2740fc49ec8e4f45eb57140d92",
+    "rules.json": "53cf0fdd9a8556cd1599c56c976ac43ee9144173e330ec72ace5b08ff72dc4b2",
+    "holdout_model.ubj": "c6b6d17da60cac6219444eb5416edb568ce1753d854163ccdd43c7c471b11130"
+  },
+  "holdout": {
+    "Rules": {
+      "threshold": {
+        "tp": 605,
+        "fp": 65782,
+        "tn": 239395,
+        "fn": 736,
+        "precision": 0.009113229999849369,
+        "recall": 0.4511558538404176
+      },
+      "fixed_budget": {
+        "tp": 23,
+        "fp": 1509,
+        "tn": 303668,
+        "fn": 1318,
+        "precision": 0.015013054830287207,
+        "recall": 0.01715137956748695
+      },
+      "boundary_ties": 2569,
+      "selected_from_tie": 1532,
+      "average_precision": 0.045898431606138795,
+      "roc_auc": 0.6494872804674028
+    },
+    "XGBoost": {
+      "threshold": {
+        "tp": 1315,
+        "fp": 0,
+        "tn": 305177,
+        "fn": 26,
+        "precision": 1.0,
+        "recall": 0.9806114839671887
+      },
+      "fixed_budget": {
+        "tp": 1339,
+        "fp": 193,
+        "tn": 304984,
+        "fn": 2,
+        "precision": 0.8740208877284595,
+        "recall": 0.9985085756897838
+      },
+      "boundary_ties": 1,
+      "selected_from_tie": 1,
+      "average_precision": 0.9986187914550908,
+      "roc_auc": 0.9999925545341339
+    },
+    "Naive maximum": {
+      "threshold": {
+        "tp": 1319,
+        "fp": 65782,
+        "tn": 239395,
+        "fn": 22,
+        "precision": 0.01965693506803177,
+        "recall": 0.9835943325876212
+      },
+      "fixed_budget": {
+        "tp": 1303,
+        "fp": 229,
+        "tn": 304948,
+        "fn": 38,
+        "precision": 0.8505221932114883,
+        "recall": 0.9716629381058911
+      },
+      "boundary_ties": 2519,
+      "selected_from_tie": 229,
+      "average_precision": 0.9745586702519826,
+      "roc_auc": 0.9959351568293308
+    },
+    "Hybrid": {
+      "threshold": {
+        "tp": 1315,
+        "fp": 264,
+        "tn": 304913,
+        "fn": 26,
+        "precision": 0.8328055731475618,
+        "recall": 0.9806114839671887
+      },
+      "fixed_budget": {
+        "tp": 1312,
+        "fp": 220,
+        "tn": 304957,
+        "fn": 29,
+        "precision": 0.856396866840731,
+        "recall": 0.9783743475018642
+      },
+      "boundary_ties": 87,
+      "selected_from_tie": 63,
+      "average_precision": 0.9947530296340065,
+      "roc_auc": 0.999971879743621
+    }
+  },
+  "archived": {
+    "Rules": {
+      "threshold": {
+        "tp": 605,
+        "fp": 65782,
+        "tn": 239395,
+        "fn": 736,
+        "precision": 0.009113229999849369,
+        "recall": 0.4511558538404176
+      },
+      "fixed_budget": {
+        "tp": 23,
+        "fp": 1509,
+        "tn": 303668,
+        "fn": 1318,
+        "precision": 0.015013054830287207,
+        "recall": 0.01715137956748695
+      },
+      "boundary_ties": 2569,
+      "selected_from_tie": 1532,
+      "average_precision": 0.045898431606138795,
+      "roc_auc": 0.6494872804674028
+    },
+    "XGBoost": {
+      "threshold": {
+        "tp": 1297,
+        "fp": 2,
+        "tn": 305175,
+        "fn": 44,
+        "precision": 0.9984603541185527,
+        "recall": 0.9671886651752424
+      },
+      "fixed_budget": {
+        "tp": 1307,
+        "fp": 225,
+        "tn": 304952,
+        "fn": 34,
+        "precision": 0.8531331592689295,
+        "recall": 0.9746457867263236
+      },
+      "boundary_ties": 1,
+      "selected_from_tie": 1,
+      "average_precision": 0.9846107887319373,
+      "roc_auc": 0.9997426732639016
+    },
+    "Naive maximum": {
+      "threshold": {
+        "tp": 1307,
+        "fp": 65782,
+        "tn": 239395,
+        "fn": 34,
+        "precision": 0.019481584164319037,
+        "recall": 0.9746457867263236
+      },
+      "fixed_budget": {
+        "tp": 1281,
+        "fp": 251,
+        "tn": 304926,
+        "fn": 60,
+        "precision": 0.8361618798955613,
+        "recall": 0.9552572706935123
+      },
+      "boundary_ties": 2519,
+      "selected_from_tie": 249,
+      "average_precision": 0.9591105202948905,
+      "roc_auc": 0.9933447309316519
+    },
+    "Hybrid": {
+      "threshold": {
+        "tp": 1300,
+        "fp": 264,
+        "tn": 304913,
+        "fn": 41,
+        "precision": 0.8312020460358056,
+        "recall": 0.9694258016405667
+      },
+      "fixed_budget": {
+        "tp": 1293,
+        "fp": 239,
+        "tn": 304938,
+        "fn": 48,
+        "precision": 0.8439947780678851,
+        "recall": 0.9642058165548099
+      },
+      "boundary_ties": 86,
+      "selected_from_tie": 81,
+      "average_precision": 0.9805480907648778,
+      "roc_auc": 0.9979448278370657
+    }
+  }
+}

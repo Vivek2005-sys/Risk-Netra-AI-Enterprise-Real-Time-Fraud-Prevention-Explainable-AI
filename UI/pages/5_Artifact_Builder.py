@@ -86,6 +86,8 @@ st.markdown("<div class='main-header'>Feature Builder</div>", unsafe_allow_html=
 st.markdown("<div class='sub-header'>Create custom time-window aggregations across customer transaction history for ML model training and scoring.</div>", unsafe_allow_html=True)
 
 def get_db_url():
+    if os.getenv("DATABASE_URL"):
+        return os.environ["DATABASE_URL"]
     if "DATABASE_URL" in st.secrets:
         return st.secrets["DATABASE_URL"]
     return os.getenv("DATABASE_URL", "postgresql+psycopg2://fraud_user:securepassword@db:5432/fraud_db")

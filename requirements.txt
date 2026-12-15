@@ -11,3 +11,4 @@ xgboost
 shap
 streamlit
 plotly
+mlflow-skinny==2.16.2

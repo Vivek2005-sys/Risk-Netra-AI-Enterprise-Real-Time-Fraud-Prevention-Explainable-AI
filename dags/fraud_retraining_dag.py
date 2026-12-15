@@ -1,6 +1,8 @@
 from airflow import DAG
+from airflow.sensors.external_task import ExternalTaskSensor
 from airflow.operators.python import PythonOperator
-from datetime import datetime, timedelta
+from datetime import timedelta
+import pendulum
 import requests
 import logging
 import time
@@ -8,7 +10,7 @@ import time
 default_args = {
     'owner': 'fraud_ops',
     'depends_on_past': False,
-    'start_date': datetime(2026, 1, 1),
+    'start_date': pendulum.datetime(2026, 1, 1, tz='Asia/Kolkata'),
     'email_on_failure': False,
     'email_on_retry': False,
     'retries': 3,
@@ -54,7 +56,7 @@ def trigger_model_retraining():
     for attempt in range(1, max_attempts + 1):
         try:
             # Timeout 20 minutes to allow heavy XGBoost training on 1.5M rows
-            resp = requests.post(f"{API_BASE_URL}/retrain_model", timeout=1200)
+            resp = requests.post("http://training-worker:8001/retrain_model", timeout=1200)
             if resp.status_code == 200:
                 result = resp.json()
                 logger.info(f"Retraining successful: {result.get('message')}")
@@ -62,7 +64,7 @@ def trigger_model_retraining():
                 return result
             else:
                 raise RuntimeError(f"[Attempt {attempt}] Retraining pipeline failed ({resp.status_code}): {resp.text}")
-        except (requests.exceptions.ConnectionError, requests.exceptions.RemoteDisconnected) as e:
+        except requests.exceptions.ConnectionError as e:
             logger.error(f"[Attempt {attempt}] Connection error: {e}. API likely restarted mid-request.")
             if attempt < max_attempts:
                 logger.info("Waiting 60s for FastAPI to recover before retrying...")
@@ -77,25 +79,43 @@ def trigger_model_retraining():
             else:
                 raise RuntimeError(f"FastAPI disconnected on all {max_attempts} retraining attempts: {e}")
 
-def verify_hotswap():
+def verify_hotswap(ti):
     """Step 4: Verify zero-downtime hot swap took place and model metadata updated."""
     resp = requests.get(f"{API_BASE_URL}/model_metadata", timeout=10)
     if resp.status_code == 200:
         meta = resp.json().get("data", {})
+        expected = ti.xcom_pull(task_ids="trigger_model_retraining")["metadata"]
+        if not expected.get("trained_at") or meta != expected:
+            raise RuntimeError("Published model metadata does not match this training run.")
         logger.info(f"Live model metadata verified: {meta.get('trained_at')}")
         logger.info(f"Total features in production: {len(meta.get('feature_cols', []))}")
         return True
     raise RuntimeError("Could not verify live model metadata after hot-swap.")
 
-# DAG Definition: Daily at 12:00 AM Midnight (0 0 * * *)
+def preceding_feature_run(logical_date, *, data_interval_end, **context):
+    # Sunday's midnight feature run has a logical date at Saturday midnight.
+    return data_interval_end - timedelta(days=1)
+
+
 with DAG(
     dag_id='fraud_continuous_retraining_dag',
     default_args=default_args,
-    description='Automated continuous daily retraining pipeline for Champion XGBoost reading precomputed features table',
-    schedule_interval='0 0 * * *',  # Every night at 12:00 AM
+    description='Weekly Champion XGBoost retraining using verified precomputed features',
+    schedule='0 0 * * 0',  # Sunday at 00:00 IST
+    max_active_runs=1,
     catchup=False,
     tags=['fraud', 'xgboost', 'continuous_learning']
 ) as dag:
+
+    features_ready = ExternalTaskSensor(
+        task_id='wait_for_verified_features',
+        external_dag_id='features_computation_dag',
+        external_task_id='verify_features_table',
+        execution_date_fn=preceding_feature_run,
+        failed_states=['failed', 'upstream_failed', 'skipped'],
+        mode='reschedule',
+        timeout=24 * 60 * 60,
+    )
 
     t1 = PythonOperator(
         task_id='check_api_health',
@@ -118,4 +138,4 @@ with DAG(
     )
 
     # Execution flow: Health -> Transactions Check -> Retraining -> Verification
-    t1 >> t2 >> t3 >> t4
+    features_ready >> t1 >> t2 >> t3 >> t4

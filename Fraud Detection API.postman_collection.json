@@ -148,7 +148,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"first_name\": \"Vivek\",\n  \"last_name\": \"Puspalak\",\n  \"email\": \"vivekpuspalak79@gmail.com\",\n  \"phone_number\": \"+919029258540\",\n  \"date_of_birth\": \"1998-06-27\",\n  \"city\": \"Mumbai\",\n  \"state\": \"Maharashtra\"\n}",
+              "raw": "{\n  \"first_name\": \"Vivek\",\n  \"last_name\": \"Puspalak\",\n  \"email\": \"demo@example.com\",\n  \"phone_number\": \"+919029258540\",\n  \"date_of_birth\": \"1998-06-27\",\n  \"city\": \"Mumbai\",\n  \"state\": \"Maharashtra\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

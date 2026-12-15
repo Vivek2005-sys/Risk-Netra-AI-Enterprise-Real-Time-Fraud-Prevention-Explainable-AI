@@ -9,7 +9,7 @@
 
 An enterprise-grade, high-throughput fraud prevention system that bridges the gap between deterministic regulatory rules and behavioural machine learning through **Corroborated Dual-Signal Arbitration**.
 
-Evaluated across **1.53M transactions** (and 306,518 out-of-time test transactions), FraudShield AI slashes false alarms from naive rule fusions by **99.96%** while maintaining **96.94% recall** and **98.34% precision**.
+On a chronological holdout of **306,518 transactions**, standalone XGBoost caught **1,339 of 1,341 frauds** in a simulated queue of 1,532 reviews. The hybrid caught 1,312 at the same capacity. [Evaluation report](docs/evaluation/README.md)
 
 ---
 
@@ -50,14 +50,17 @@ Evaluated across **1.53M transactions** (and 306,518 out-of-time test transactio
 
 1. **Corroborated Dual-Signal Arbitration**:
    * Traditional naive rule-fusions (`max(rule, ml)`) spike false positives because static heuristics (e.g. late-night shopping) trigger on thousands of innocent users.
-   * FraudShield divides rules into **Hard Rules** (high velocity spikes, international AML limits) and **Soft Rules** (contextual warnings). Soft rules only escalate when corroborated by ML ($\text{score} \ge 0.15$), cutting false alarms from 65,619 down to 22.
+   * FraudShield divides rules into **Hard Rules** (high velocity spikes, international AML limits) and **Soft Rules** (contextual warnings). Soft rules only escalate when corroborated by ML ($\text{score} \ge 0.15$), cutting false alarms from 65,782 to 264 at the 0.30 threshold on the historical benchmark.
 
 2. **Sub-Millisecond Inference & SHAP Explainability**:
    * Sub-10ms end-to-end evaluation latency.
    * Integrated TreeSHAP waterfall feature contributions returned directly to fraud analysts.
 
 3. **Continuous Retraining with Zero-Downtime Hot Swapping**:
-   * Apache Airflow pipeline computes rolling profile features at 11:30 PM and runs continuous Champion XGBoost retraining at midnight.
+   * Apache Airflow computes rolling profile features daily at 00:00 IST. Champion XGBoost retraining is scheduled for Sundays at 00:00 IST and waits for that morning's feature build to pass verification.
+   * The Investigation Desk saves analyst identity, evidence, and outcome in `transaction_reviews`. Reopening removes the label from eligibility until the next resolution. Earlier reviews remain available for audit.
+   * Training uses historical labels and the latest confirmed review on each closed live case. Unreviewed and inconclusive payments contribute to customer history only. MLflow records the number of reviewed live examples. Validation uses a chronological holdout before the deployment model is fitted on all eligible labels.
+
    * Atomic in-memory model hot-swap (`/reload_model`) without dropping open customer connections.
 
 4. **Event-Driven Streaming Architecture**:
@@ -74,12 +77,14 @@ Evaluated across **1.53M transactions** (and 306,518 out-of-time test transactio
 
 ## 📊 Benchmark & Evaluation Results (306,518 Test Transactions)
 
-| Architecture / Model | Precision | Recall | False Positives |
-|---|---|---|---|
-| Rule Engine Only (Legacy) | 1.84% | 23.36% | 65,617 |
-| Naive Fusion (`max(rule, ml)`) | 1.95% | 99.85% | 65,619 |
-| XGBoost Standalone | 99.85% | 94.66% | **2** |
-| **FraudShield AI (Corroborated Hybrid)** | **98.34%** | **96.94%** | **22** |
+At a fixed score threshold of 0.30, the independently fitted benchmark model produced the following offline results.
+
+| Policy | Precision | Recall | False alerts |
+|---|---:|---:|---:|
+| Rules | 0.91% | 45.12% | 65,782 |
+| XGBoost | 100.00% | 98.06% | 0 |
+| Naive maximum | 1.97% | 98.36% | 65,782 |
+| Hybrid | 83.28% | 98.06% | 264 |
 
 ---
 
@@ -106,17 +111,49 @@ Evaluated across **1.53M transactions** (and 306,518 out-of-time test transactio
 git clone https://github.com/Vivek2005-sys/Hybrid-ML-based-Fraud-Detection-system-.git
 cd Hybrid-ML-based-Fraud-Detection-system-
 
+# First deployment: generate a payment credential (Bash or Git Bash with OpenSSL).
+# Keep the generated password private. Existing credentials are reused.
+mkdir -p .local-secrets
+umask 077
+test -s .local-secrets/payment-password || openssl rand -hex 36 > .local-secrets/payment-password
+printf 'payment:%s\n' "$(openssl passwd -6 -stdin < .local-secrets/payment-password)" > .local-secrets/payment.htpasswd
+
+chmod 700 .local-secrets
+chmod 644 .local-secrets/payment.htpasswd
+
 # Start all containers in background
+# For email verification, set SENDER_EMAIL and SENDER_PASSWORD in app/.env after copying.
+cp -n app/.env.example app/.env
 docker compose up -d
 ```
 
-### 2. Verify Services
+### Monitoring logs
+
+Open [Dozzle on the Docker host](http://127.0.0.1:8888) and select a project container. For Airflow task attempts select `airflow-task-logs`; the `task_file` field identifies the DAG, run, task and attempt. The original task files also remain in the Airflow logs volume. Dozzle shows logs retained by Docker. Container recreation can remove earlier container output.
+
+Run the following from the project directory in PowerShell:
+
+```powershell
+docker compose logs --follow --since 10m --timestamps payment-gateway api
+docker compose logs --follow --tail 100 training-worker airflow-scheduler airflow-task-logs
+docker compose logs --since 1h api | Select-String 'ERROR|Traceback|status=5'
+```
+
+To trace one payment request, copy `X-Request-ID` from its Postman response headers and search for it in Dozzle or run:
+
+```powershell
+docker compose logs --since 1h payment-gateway api | Select-String -SimpleMatch '<request-id>'
+```
+
+## 2. Verify Services
 | Service | URL | Default Port |
 |---|---|---|
-| **Investigator UI** | [http://localhost:8501](http://localhost:8501) | `8501` |
-| **FastAPI Swagger Docs** | [http://localhost:8000/docs](http://localhost:8000/docs) | `8000` |
+| **Investigator UI** | VPN only: `http://risknetra-dashboard:8501` (Tailscale MagicDNS) | `8501` |
+| **Payment API** | VPN only: `POST http://risknetra-dashboard:8000/score` (HTTP Basic user `payment`) | `8000` |
 | **Airflow Webserver** | [http://localhost:8080](http://localhost:8080) | `8080` (airflow / airflow) |
-| **PostgreSQL Database** | `localhost:5433` (db name: `fraud_db`) | `5433` |
+| **MLflow** | Host only: `http://127.0.0.1:5000` | `5000` |
+| **PostgreSQL** | Desktop pgAdmin: `127.0.0.1:5433`; Docker: `db:5432` | Host loopback / internal |
+| **Kafka** | Docker network: `kafka:29092` | Internal |
 
 ---
 
@@ -124,7 +161,8 @@ docker compose up -d
 
 ### 1. Scoring a Transaction (`POST /score`)
 ```json
-POST http://localhost:8000/score
+POST http://risknetra-dashboard:8000/score
+Authorization: Basic <base64 of payment:password>
 Content-Type: application/json
 
 {
@@ -183,8 +221,8 @@ A pre-built, updated Postman collection is included in the root directory:
 │   ├── database.py       # SQLAlchemy engine & pool management
 │   └── models.py         # DB schema definitions
 ├── dags/                 # Apache Airflow scheduled workflows
-│   ├── features_computation_dag.py # 11:30 PM profile precomputation
-│   └── fraud_retraining_dag.py     # 12:00 AM continuous XGBoost retraining
+│   ├── features_computation_dag.py # Daily 00:00 IST profile precomputation
+│   └── fraud_retraining_dag.py     # Sunday 00:00 IST XGBoost retraining
 ├── services/             # Kafka / Redpanda streaming components
 │   ├── kafka_producer.py # High-volume transaction stream generator
 │   ├── kafka_consumer.py # Real-time event scoring pipeline

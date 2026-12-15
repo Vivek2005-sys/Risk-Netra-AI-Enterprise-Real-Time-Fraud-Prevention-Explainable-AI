@@ -1,6 +1,8 @@
 from airflow import DAG
+from airflow.datasets import Dataset
 from airflow.operators.python import PythonOperator
-from datetime import datetime, timedelta
+from datetime import timedelta
+import pendulum
 import requests
 import logging
 import time
@@ -8,7 +10,7 @@ import time
 default_args = {
     'owner': 'fraud_ops',
     'depends_on_past': False,
-    'start_date': datetime(2026, 1, 1),
+    'start_date': pendulum.datetime(2026, 1, 1, tz='Asia/Kolkata'),
     'email_on_failure': False,
     'email_on_retry': False,
     'retries': 3,
@@ -42,7 +44,7 @@ def compute_profiles_and_features():
     for attempt in range(1, max_attempts + 1):
         try:
             # Timeout 20 minutes to allow O(n) rolling window computations on 1.5M rows
-            resp = requests.post(f"{API_BASE_URL}/compute_features", timeout=1200)
+            resp = requests.post("http://training-worker:8001/compute_features", timeout=1200)
             if resp.status_code == 200:
                 result = resp.json()
                 logger.info(f"Features computation completed: {result.get('message')}")
@@ -55,7 +57,7 @@ def compute_profiles_and_features():
                 )
             else:
                 raise RuntimeError(f"[Attempt {attempt}] Features computation failed ({resp.status_code}): {resp.text}")
-        except (requests.exceptions.ConnectionError, requests.exceptions.RemoteDisconnected) as e:
+        except (requests.exceptions.ConnectionError,) as e:
             logger.error(f"[Attempt {attempt}] Connection error: {e}. API likely restarted mid-request.")
             if attempt < max_attempts:
                 logger.info("Waiting 60s for FastAPI to recover before retrying...")
@@ -63,21 +65,23 @@ def compute_profiles_and_features():
             else:
                 raise RuntimeError(f"FastAPI disconnected on all {max_attempts} attempts: {e}")
 
-def verify_features_table():
-    """Step 3: Verify the 'features' table is populated in the database."""
-    resp = requests.get(f"{API_BASE_URL}/model_metadata", timeout=10)
-    if resp.status_code == 200:
-        logger.info("Features table verified and ready for downstream model retraining.")
-        return True
-    raise RuntimeError(f"Features verification failed: {resp.text}")
+def verify_features_table(ti):
+    """Publish the dataset only after the API confirms a committed feature build."""
+    result = ti.xcom_pull(task_ids="compute_profiles_and_features") or {}
+    summary = result.get("summary") or {}
+    if result.get("status") != "success" or summary.get("total_records", 0) < 50:
+        raise RuntimeError(f"Missing or insufficient committed feature build: {summary}")
+    logger.info("Verified committed feature build: %s", summary)
+    return True
 
-# Features DAG Definition: Daily at 11:30 PM (30 minutes before midnight model training)
+# Features DAG Definition: Daily at 00:00 IST
 with DAG(
     dag_id='features_computation_dag',
     default_args=default_args,
     description='Pipeline to compute rolling profiles, time deltas, and dynamic artifacts into the features table',
-    schedule_interval='30 23 * * *',  # Every night at 11:30 PM
+    schedule='0 0 * * *',  # Daily at 00:00 IST
     catchup=False,
+    max_active_runs=1,
     tags=['fraud', 'features', 'profiles', 'feature_store']
 ) as dag:
 
@@ -93,6 +97,7 @@ with DAG(
 
     t3 = PythonOperator(
         task_id='verify_features_table',
+        outlets=[Dataset("postgres://fraud_db/public/features")],
         python_callable=verify_features_table
     )
 

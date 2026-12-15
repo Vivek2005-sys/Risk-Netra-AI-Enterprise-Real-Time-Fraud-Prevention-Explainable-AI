@@ -1,3 +1,4 @@
+from review_store import record_decision
 import streamlit as st
 import pandas as pd
 from sqlalchemy import create_engine, text
@@ -35,6 +36,8 @@ with col_h2:
     status_filter = st.selectbox("Status Filter", ["Pending (OPEN/CLAIMED)", "Resolved (CLOSED)", "All Cases"])
 
 def get_db_url():
+    if os.getenv("DATABASE_URL"):
+        return os.environ["DATABASE_URL"]
     if "DATABASE_URL" in st.secrets:
         return st.secrets["DATABASE_URL"]
     return os.getenv("DATABASE_URL", "postgresql+psycopg2://fraud_user:securepassword@localhost:5433/fraud_db")
@@ -51,14 +54,21 @@ def get_cases():
                 SELECT 
                     id, customer_id, amount, txn_type, merchant, merchant_category,
                     transaction_date, is_active_vpn, is_international, status,
-                    final_score as total_risk_score, results
+                    final_score as total_risk_score, results, observations,
+                    review.review_id, review.outcome, review.reviewed_by, review.reviewer_email, review.reviewer_id, review.reviewed_at, review.reason
                 FROM transaction_scores
-                WHERE results->>'final_action' IN ('REVIEW', 'BLOCK')
-                   OR final_score >= 0.40
-                ORDER BY transaction_date DESC
+                LEFT JOIN LATERAL (
+                    SELECT id AS review_id, outcome, reviewed_by, reviewer_email, reviewer_id, reviewed_at, reason
+                    FROM transaction_reviews WHERE transaction_score_id = transaction_scores.id
+                    ORDER BY id DESC LIMIT 1
+                ) review ON TRUE
+                WHERE (results->>'final_action' IN ('REVIEW', 'BLOCK')
+                   OR final_score >= 0.40)
+                  AND (:view = 'All Cases' OR (:view = 'Resolved (CLOSED)') = (COALESCE(status, 'OPEN') = 'CLOSED'))
+                ORDER BY final_score DESC NULLS LAST, transaction_date ASC, transaction_scores.id ASC
                 LIMIT 100;
             """
-            df = pd.read_sql(query, conn)
+            df = pd.read_sql(text(query), conn, params={"view": status_filter})
             if not df.empty:
                 df['status'] = df['status'].fillna("OPEN")
                 df['max_rule_score'] = df['results'].apply(lambda x: x.get('max_rule_score', 0.0) if isinstance(x, dict) else 0.0)
@@ -71,23 +81,19 @@ def get_cases():
             st.error(f"Error fetching cases: {e}")
             return pd.DataFrame()
 
-def update_case_status(case_id, new_status):
-    engine = get_engine()
-    with engine.begin() as conn:
-        conn.execute(text("UPDATE transaction_scores SET status = :s WHERE id = :id"), {"s": new_status, "id": case_id})
+def save_decision(case, outcome=None, reason=""):
+    case_id = case["id"]
+    expected_review = None if pd.isna(case["review_id"]) else int(case["review_id"])
+    with get_engine().begin() as conn:
+        saved = record_decision(conn, case_id, case["status"], expected_review, outcome, st.session_state["account"]["id"], reason)
+    if not saved:
+        st.warning("Another analyst updated this case. Refresh before submitting.")
+        return
+    st.rerun()
 
 df_cases = get_cases()
 
-# Filter by selected tab/status
-if not df_cases.empty:
-    if status_filter == "Pending (OPEN/CLAIMED)":
-        df_filtered = df_cases[df_cases['status'].isin(["OPEN", "CLAIMED"])].reset_index(drop=True)
-    elif status_filter == "Resolved (CLOSED)":
-        df_filtered = df_cases[df_cases['status'] == "CLOSED"].reset_index(drop=True)
-    else:
-        df_filtered = df_cases.reset_index(drop=True)
-else:
-    df_filtered = pd.DataFrame()
+df_filtered = df_cases.reset_index(drop=True)
 
 # Main 2-Column Split: give queue ample room to show all columns without horizontal scroll
 col_queue, col_detail = st.columns([1.95, 2.05])
@@ -173,24 +179,30 @@ with col_detail:
             # Resolution Center
             st.markdown("##### Analyst Decision")
             if status == "CLOSED":
-                st.success("✅ This incident is already RESOLVED / CLOSED.")
-                if st.button("Re-open Investigation"):
-                    update_case_status(case_id, "OPEN")
-                    st.rerun()
+                if pd.notna(case["outcome"]):
+                    st.write(case["outcome"], "?", case["reviewed_by"], "?", str(case["reviewed_at"]))
+                    if pd.notna(case["reviewer_id"]):
+                        st.text(f"{case['reviewer_email']} ? {case['reviewer_id']}")
+                    st.text(case["reason"])
+                else:
+                    st.info("Closed before review outcomes were recorded.")
+                if st.button("Reopen investigation", key=f"reopen_{case_id}"):
+                    save_decision(case)
             else:
-                notes = st.text_input("Resolution Note (Optional)", placeholder="e.g. Spoke with customer, verified genuine.")
-                
-                b1, b2, b3 = st.columns(3)
-                with b1:
-                    if st.button("✅ Approve (Safe)", use_container_width=True):
-                        update_case_status(case_id, "CLOSED")
-                        st.success("Transaction marked safe and approved.")
-                        st.rerun()
-                with b2:
-                    if st.button("🚫 Confirm Block", use_container_width=True):
-                        update_case_status(case_id, "CLOSED")
-                        st.error("Fraud confirmed. Transaction blocked.")
-                        st.rerun()
+                outcomes = {"Confirmed fraud": "CONFIRMED_FRAUD",
+                            "Confirmed legitimate": "CONFIRMED_LEGITIMATE",
+                            "Inconclusive": "INCONCLUSIVE"}
+                with st.form(f"review_{case_id}"):
+                    decision = st.selectbox("Investigation outcome", outcomes.keys(), index=None)
+                    st.text("Reviewer: " + st.session_state["account"]["email"])
+                    reason = st.text_area("Evidence or reason for this finding")
+                    submitted = st.form_submit_button("Save finding and close case")
+                if submitted:
+                    if decision and reason.strip():
+                        save_decision(case, outcomes[decision], reason)
+                    else:
+                        st.warning("Choose an outcome and enter the reason.")
+                b3 = st.container()
                 with b3:
                     if st.button("📧 Send Email OTP", use_container_width=True):
                         try:

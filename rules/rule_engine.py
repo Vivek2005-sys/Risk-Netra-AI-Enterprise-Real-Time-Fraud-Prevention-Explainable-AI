@@ -8,6 +8,16 @@ from ml_features.observations import get_observation_snapshot
 
 # Static RULES loading removed - rules are now dynamically loaded from DB per transaction
 
+def profile_rule_inputs(snapshot):
+    aliases = {
+        "p30d_avg_amount": "last30days_amount_avg",
+        "p7d_sum_amount": "last7days_amount_sum",
+        "p30d_txn_count": "last30days_txn_count",
+        "txn_count_1hr": "txn_count_1hr",
+    }
+    return {rule_key: snapshot[key] for rule_key, key in aliases.items() if snapshot.get(key) is not None}
+
+
 def evaluate_transaction(db: Session, txn, txn_time: datetime):
     # Dynamically fetch active rules from database
     from app.models import Rule
@@ -101,6 +111,7 @@ def evaluate_transaction(db: Session, txn, txn_time: datetime):
 
     # Build the Context for JSON Rules AND the Observations Payload
     rule_context = {
+        **profile_rule_inputs(ml_snapshot),
         # Raw Transaction Payload
         "amount": txn.amount,
         "txn_type": getattr(txn, "txn_type", "Card"),

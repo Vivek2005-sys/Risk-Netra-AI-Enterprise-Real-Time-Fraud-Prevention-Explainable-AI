@@ -1,0 +1,159 @@
+{
+  "unmatched_features": 75,
+  "unmatched_raw": 75,
+  "model_sha256": "68c8892b33df7d79b24cadcdb1328f678adaffdbc935a27843ec728ad607995e",
+  "test_ids_sha256": "c76960297da9a538117e1533badd6f1549ec1579264997b7aa014582f567bccd",
+  "international_policy_changes": {
+    "threshold": {
+      "fraud_gained": 0,
+      "fraud_lost": 0,
+      "false_alerts_removed": 147,
+      "false_alerts_added": 0
+    },
+    "fixed_budget": {
+      "fraud_gained": 14,
+      "fraud_lost": 0,
+      "false_alerts_removed": 143,
+      "false_alerts_added": 129
+    }
+  },
+  "train_rows": 1225750,
+  "train_frauds": 4644,
+  "test_rows": 306369,
+  "test_frauds": 1337,
+  "cutoff": "2026-07-22 10:30:42.369589",
+  "end": "2026-10-03 13:06:48.369589",
+  "threshold": 0.3,
+  "review_budget": 1532,
+  "feature_columns": [
+    "amount",
+    "is_active_vpn",
+    "is_international",
+    "minutes_since_last_txn_clean",
+    "gap_volatility_5tx_clean",
+    "amount_z_score",
+    "merchant_diversity_7d",
+    "hour_of_day",
+    "is_night_txn",
+    "is_high_risk_category",
+    "last7days_txn_count",
+    "last7days_amount_avg",
+    "last7days_amount_sum",
+    "last7days_amount_std",
+    "last30days_txn_count",
+    "last30days_amount_avg",
+    "last30days_amount_sum",
+    "last30days_amount_std",
+    "last90days_txn_count",
+    "last90days_amount_avg",
+    "last10days_txn_count",
+    "last14days_txn_count",
+    "last3days_distinct_categories_count"
+  ],
+  "rule_matches": {
+    "Amount greater than 50000 within 1 hr": 0,
+    "Credit_Card_Or_Crypto_Risk": 378,
+    "Dormant_High_Value_Transaction": 7,
+    "High_30D_Average_Spend": 0,
+    "High_7D_Total_Spend": 7380,
+    "High_Value_Risky_Category": 470,
+    "High_Velocity_Window": 194,
+    "International_High_Limit": 207,
+    "Late_Night_Transaction": 63823,
+    "Night_Owl_VPN": 10147,
+    "Velocity_Amount": 398,
+    "VPN_International_Mismatch": 2420
+  },
+  "policies": {
+    "Rules": {
+      "threshold": {
+        "tp": 638,
+        "fp": 71460,
+        "tn": 233572,
+        "fn": 699,
+        "precision": 0.008849066548309246,
+        "recall": 0.47718773373223633
+      },
+      "fixed_budget": {
+        "tp": 23,
+        "fp": 1509,
+        "tn": 303523,
+        "fn": 1314,
+        "precision": 0.015013054830287207,
+        "recall": 0.01720269259536275
+      }
+    },
+    "XGBoost": {
+      "threshold": {
+        "tp": 1310,
+        "fp": 72,
+        "tn": 304960,
+        "fn": 27,
+        "precision": 0.9479015918958031,
+        "recall": 0.9798055347793567
+      },
+      "fixed_budget": {
+        "tp": 1326,
+        "fp": 206,
+        "tn": 304826,
+        "fn": 11,
+        "precision": 0.8655352480417755,
+        "recall": 0.9917726252804787
+      }
+    },
+    "Naive maximum": {
+      "threshold": {
+        "tp": 1329,
+        "fp": 71513,
+        "tn": 233519,
+        "fn": 8,
+        "precision": 0.0182449685620933,
+        "recall": 0.994016454749439
+      },
+      "fixed_budget": {
+        "tp": 1303,
+        "fp": 229,
+        "tn": 304803,
+        "fn": 34,
+        "precision": 0.8505221932114883,
+        "recall": 0.9745699326851159
+      }
+    },
+    "Hybrid": {
+      "threshold": {
+        "tp": 1313,
+        "fp": 329,
+        "tn": 304703,
+        "fn": 24,
+        "precision": 0.7996345919610232,
+        "recall": 0.9820493642483171
+      },
+      "fixed_budget": {
+        "tp": 1304,
+        "fp": 228,
+        "tn": 304804,
+        "fn": 33,
+        "precision": 0.8511749347258486,
+        "recall": 0.975317875841436
+      }
+    },
+    "International requires ML >= 0.15": {
+      "threshold": {
+        "tp": 1313,
+        "fp": 182,
+        "tn": 304850,
+        "fn": 24,
+        "precision": 0.8782608695652174,
+        "recall": 0.9820493642483171
+      },
+      "fixed_budget": {
+        "tp": 1318,
+        "fp": 214,
+        "tn": 304818,
+        "fn": 19,
+        "precision": 0.860313315926893,
+        "recall": 0.9857890800299177
+      }
+    }
+  }
+}

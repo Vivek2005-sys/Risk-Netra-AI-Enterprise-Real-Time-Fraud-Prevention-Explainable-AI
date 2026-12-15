@@ -1,6 +1,10 @@
+from fastapi import Request
+from fastapi.responses import RedirectResponse
 import json
 import os
 import asyncio
+import time
+from uuid import UUID, uuid4
 from app.utils.imap_listener import start_email_poller
 import joblib
 import pandas as pd
@@ -21,6 +25,7 @@ from json_logic import jsonLogic
 import shap
 from . import models, database
 from rules import rule_engine
+from rules.hard_rules import HARD_RULE_NAMES, combine_scores
 
 # Automatically creates tables in PostgreSQL if they do not exist
 models.Base.metadata.create_all(bind=database.engine)
@@ -41,35 +46,12 @@ ml_artifacts: Dict[str, Any] = {}
 
 
 def load_ml_artifacts():
-    model_path = "ml_features/champion_model.pkl"
-    meta_path = "ml_features/model_metadata.json"
-    
-    if not os.path.exists(model_path):
-        model_path = "./ml_features/champion_model.pkl"
-        meta_path = "./ml_features/model_metadata.json"
-        
-    # Load Dynamic Features
-    try:
-        with open(meta_path, 'r') as f:
-            meta = json.load(f)
-            ml_artifacts["feature_cols"] = meta.get("feature_cols", DEFAULT_FEATURE_COLS)
-            print(f"✅ Model metadata loaded. Features: {len(ml_artifacts['feature_cols'])}")
-    except Exception as e:
-        print(f"⚠️ Could not load model_metadata.json, falling back to defaults. {e}")
-        ml_artifacts["feature_cols"] = DEFAULT_FEATURE_COLS
-
-    # Load Champion Model
-    try:
-        ml_artifacts["champion_model"] = joblib.load(model_path)
-        print("✅ Champion XGBoost model loaded into RAM successfully.")
-        
-        # Initialize SHAP explainer
-        ml_artifacts["explainer"] = shap.TreeExplainer(ml_artifacts["champion_model"])
-        print("✅ SHAP TreeExplainer initialized successfully.")
-    except Exception as e:
-        print(f"❌ Warning: Could not load champion_model.pkl or initialize SHAP: {e}")
-        ml_artifacts["champion_model"] = None
-        ml_artifacts["explainer"] = None
+    global ml_artifacts
+    from app.model_snapshot import load_snapshot
+    model, metadata, identity = load_snapshot("ml_features")
+    snapshot = {"champion_model": model, "metadata": metadata, "identity": identity,
+                "feature_cols": metadata["feature_cols"], "explainer": shap.TreeExplainer(model)}
+    ml_artifacts = snapshot
 
 # --- FASTAPI LIFESPAN (Load Model Once on Startup) ---
 @asynccontextmanager
@@ -85,22 +67,32 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Fraud Detection API", lifespan=lifespan)
 
+@app.middleware("http")
+async def log_request(request: Request, call_next):
+    try:
+        request_id = UUID(request.headers.get("X-Request-ID", "")).hex
+    except ValueError:
+        request_id = uuid4().hex
+    started = time.monotonic()
+    status = 500
+    try:
+        response = await call_next(request)
+        status = response.status_code
+        response.headers["X-Request-ID"] = request_id
+        return response
+    finally:
+        route = request.scope.get("route")
+        logging.getLogger("uvicorn.error").info(
+            "request_id=%s method=%s route=%s status=%s duration_ms=%.1f",
+            request_id, request.method, getattr(route, "path", "unmatched"),
+            status, (time.monotonic() - started) * 1000,
+        )
+
+
 @app.get("/model_metadata")
 def get_model_metadata():
     """Returns the currently loaded ML model metadata for the UI."""
-    meta_path = "ml_features/model_metadata.json"
-    if not os.path.exists(meta_path):
-        meta_path = "./ml_features/model_metadata.json"
-        
-    try:
-        if os.path.exists(meta_path):
-            with open(meta_path, 'r') as f:
-                return {"status": "success", "data": json.load(f)}
-    except Exception as e:
-        logger.error(f"Failed to read metadata: {e}")
-        
-    # Return default fallback if not found
-    return {"status": "success", "data": None}
+    return {"status": "success", "data": ml_artifacts["metadata"]}
 
 @app.post("/reload_model")
 def reload_model():
@@ -109,28 +101,9 @@ def reload_model():
     return {"status": "success", "message": "Model and features reloaded dynamically."}
 
 @app.post("/compute_features")
-def compute_features():
-    """Triggers the separate Feature / Profiles Computation Pipeline and writes to 'features' table."""
-    try:
-        from app.compute_features import compute_and_save_features
-        summary = compute_and_save_features()
-        return {"status": "success", "message": "Features and profiles computed and saved to 'features' table.", "summary": summary}
-    except Exception as e:
-        logger.error(traceback.format_exc())
-        raise HTTPException(status_code=500, detail=str(e))
-
 @app.post("/retrain_model")
-def retrain_model():
-    """Triggers the XGBoost retraining pipeline locally inside the API container."""
-    try:
-        from app.train_xgboost import train_champion_model
-        metadata = train_champion_model()
-        # Automatically reload into memory
-        load_ml_artifacts()
-        return {"status": "success", "message": "Model retrained and hot-swapped successfully.", "metadata": metadata}
-    except Exception as e:
-        logger.error(traceback.format_exc())
-        raise HTTPException(status_code=500, detail=str(e))
+def forward_training_job(request: Request):
+    return RedirectResponse("http://training-worker:8001" + request.url.path, status_code=307)
 
 # --- LOAD RULES DYNAMICALLY ---
 print("Loading JSON Logic Rules from rules.json...")
@@ -307,7 +280,9 @@ def score_transaction(txn: TransactionRequest, db: Session = Depends(get_db)):
     total_score, max_rule_score, risk_level, current_velocity, triggered_rules, observations = rule_engine.evaluate_transaction(db, txn, txn_time)
 
     # 2. Evaluate ML Champion Model using the returned 'observations' snapshot
-    ml_model = ml_artifacts.get("champion_model")
+    snapshot = ml_artifacts
+    model_version = None
+    ml_model = snapshot.get("champion_model")
     ml_score = 0.0
     ml_explanation = []
     ml_narrative = "Explainability skipped."
@@ -332,7 +307,7 @@ def score_transaction(txn: TransactionRequest, db: Session = Depends(get_db)):
                     df_input[col] = df_input[col].astype(int)
 
             # [ADDITION 2] Ensure missing expected columns exist and log mismatches
-            current_feature_cols = ml_artifacts.get("feature_cols", [])
+            current_feature_cols = snapshot.get("feature_cols", [])
             missing_cols = [c for c in current_feature_cols if c not in df_input.columns]
             if missing_cols:
                 logger.warning(f"⚠️ Features missing from observations (defaulted to 0.0): {missing_cols}")
@@ -344,11 +319,13 @@ def score_transaction(txn: TransactionRequest, db: Session = Depends(get_db)):
 
             # [ADDITION 3] Predict probability
             probs = ml_model.predict_proba(X_input)
+            observations["model_inputs"] = X_input.iloc[0].to_dict()
             ml_score = float(probs[0][1])
+            model_version = snapshot["identity"]
             logger.info(f"✅ Calculated ML Fraud Score: {ml_score:.4f}")
 
             # [ADDITION 4] Compute SHAP Explainability
-            explainer = ml_artifacts.get("explainer")
+            explainer = snapshot.get("explainer")
             if explainer:
                 try:
                     from ml_features.shap_explainer import generate_explanation
@@ -367,22 +344,8 @@ def score_transaction(txn: TransactionRequest, db: Session = Depends(get_db)):
         logger.warning(f"⚠️ Skipping ML Scoring: Model loaded={ml_model is not None}, Dict snapshot={isinstance(observations, dict)}")
 
     # 3. Compute Max Risk & Final Decision Action via Corroborated Hybrid Arbitration
-    normalized_rule_score = min(max_rule_score / 100.0, 1.0) if max_rule_score > 1.0 else max_rule_score
-
-    # Distinguish deterministic hard rules from soft contextual rules (e.g. Late Night, Night Owl VPN)
-    # Hard rules: velocity amount >= 50k, international high limit, or high risk category with high velocity
-    HARD_RULES = {"Velocity_Amount", "International_High_Limit", "High_Value_Risky_Category"}
-    has_hard_rule = any(r.get("name") in HARD_RULES for r in triggered_rules)
-
-    if has_hard_rule or max_rule_score >= 80:
-        # Hard rules strictly override and block
-        unified_score = round(max(normalized_rule_score, ml_score), 4)
-    elif normalized_rule_score >= DECISION_THRESHOLD and ml_score >= 0.15:
-        # Soft rule corroborated by ML behavioral suspicion
-        unified_score = round(max(normalized_rule_score, ml_score), 4)
-    else:
-        # Soft rule without ML confirmation: ML overrides to protect genuine customers from false alarms
-        unified_score = round(ml_score, 4)
+    has_hard_rule = any(rule["rule_name"] in HARD_RULE_NAMES for rule in triggered_rules)
+    unified_score = combine_scores(ml_score, max_rule_score, has_hard_rule, DECISION_THRESHOLD)
 
     if max_rule_score >= 100 or unified_score >= 0.70 or (has_hard_rule and unified_score >= 0.50):
         final_action = "BLOCK"
@@ -396,8 +359,9 @@ def score_transaction(txn: TransactionRequest, db: Session = Depends(get_db)):
 
     # 4. Save Test Data to Database
     results = {
+        "model_version": model_version,
         "max_rule_score": max_rule_score,
-        "ml_fraud_score": round(ml_score, 4),
+        "ml_fraud_score": ml_score,
         "ml_explanation": ml_explanation,
         "ml_narrative": ml_narrative,
         "risk_level": final_risk_level,
@@ -421,6 +385,45 @@ def score_transaction(txn: TransactionRequest, db: Session = Depends(get_db)):
     )
     db.add(new_test_score)
     db.commit()
+
+    # Non-blocking background sync to Supabase so Streamlit Cloud updates in real time
+    def _sync_to_supabase(row_data):
+        try:
+            import psycopg2, json, os
+            supa_url = os.getenv(
+                "SUPABASE_URL",
+                "postgresql://postgres.gpsnxxeuffmwpyeipqml:%265bb5rB2bwVafpK@aws-1-ap-southeast-1.pooler.supabase.com:6543/postgres?sslmode=require"
+            )
+            conn = psycopg2.connect(supa_url, connect_timeout=5)
+            cur = conn.cursor()
+            cur.execute(
+                """INSERT INTO transaction_scores
+                   (id, customer_id, amount, merchant, merchant_category, transaction_date,
+                    is_active_vpn, is_international, observations, results, velocity_30m_count,
+                    final_score, status, txn_type)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                   ON CONFLICT (id) DO NOTHING;""",
+                row_data
+            )
+            conn.commit()
+            cur.close()
+            conn.close()
+        except Exception as ex:
+            logger.warning(f"Supabase background sync skipped: {ex}")
+
+    import threading, json
+    threading.Thread(
+        target=_sync_to_supabase,
+        args=((
+            str(new_test_score.id), new_test_score.customer_id, new_test_score.amount,
+            new_test_score.merchant, new_test_score.merchant_category, new_test_score.transaction_date,
+            new_test_score.is_active_vpn, new_test_score.is_international,
+            json.dumps(new_test_score.observations), json.dumps(new_test_score.results),
+            new_test_score.velocity_30m_count, new_test_score.final_score,
+            new_test_score.status or "OPEN", new_test_score.txn_type or "Credit Card"
+        ),),
+        daemon=True
+    ).start()
 
     # 5. Return Unified Hybrid Response
     return ScoreResponse(

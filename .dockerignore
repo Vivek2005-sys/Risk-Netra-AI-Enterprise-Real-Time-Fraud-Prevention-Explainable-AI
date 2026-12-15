@@ -1,0 +1,12 @@
+
+.local-secrets/
+
+.git
+**/.env
+**/__pycache__/
+mlruns/
+poster/
+*Resume*.pdf
+test_data/data-*.csv
+test_data/6017_cust.csv
+test_data/error debugging.txt

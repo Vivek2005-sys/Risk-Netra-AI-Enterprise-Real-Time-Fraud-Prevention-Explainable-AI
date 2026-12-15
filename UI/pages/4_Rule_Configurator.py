@@ -31,6 +31,8 @@ st.title("⚡ Rules Studio")
 st.caption("Define and manage business rules for fraud detection using condition groups.")
 
 def get_db_url():
+    if os.getenv("DATABASE_URL"):
+        return os.environ["DATABASE_URL"]
     if "DATABASE_URL" in st.secrets:
         return st.secrets["DATABASE_URL"]
     return os.getenv("DATABASE_URL", "postgresql+psycopg2://fraud_user:securepassword@localhost:5433/fraud_db")
@@ -50,6 +52,10 @@ df_rules = get_rules()
 
 # Clean, simple fields without technical category tags
 RAW_FIELDS = {
+    "p30d_avg_amount": {"label": "Average spend over the previous 30 days", "type": "number"},
+    "p7d_sum_amount": {"label": "Total spend over the previous 7 days", "type": "number"},
+    "p30d_txn_count": {"label": "Payments in the previous 30 days", "type": "number"},
+    "txn_count_1hr": {"label": "Payments in the last hour, including this payment", "type": "number"},
     "amount": {"label": "Transaction Amount (₹)", "type": "number"},
     "txn_type": {"label": "Payment Channel", "type": "category", "options": ["UPI", "Credit Card", "Debit Card", "Wire Transfer"]},
     "merchant_category": {"label": "Merchant Category", "type": "category", "options": ["Retail", "Financial Services", "Electronics", "Groceries", "Gambling", "Crypto", "Entertainment", "Travel"]},

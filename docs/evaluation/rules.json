@@ -1,0 +1,319 @@
+[
+  [
+    "Amount greater than 50000 within 1 hr",
+    {
+      "and": [
+        {
+          ">": [
+            {
+              "var": "amount"
+            },
+            {
+              "var": "parameters.threshold"
+            }
+          ]
+        },
+        {
+          ">": [
+            {
+              "var": "txn_count_1hr"
+            },
+            {
+              "var": "parameters.count_threshold"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "count_threshold": 5.0,
+      "threshold": 50000.0
+    },
+    50.0
+  ],
+  [
+    "Credit_Card_Or_Crypto_Risk",
+    {
+      "or": [
+        {
+          "and": [
+            {
+              "==": [
+                {
+                  "var": "txn_type"
+                },
+                "Credit Card"
+              ]
+            },
+            {
+              ">=": [
+                {
+                  "var": "amount"
+                },
+                {
+                  "var": "parameters.amount_threshold_1"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "==": [
+            {
+              "var": "merchant_category"
+            },
+            "Crypto"
+          ]
+        }
+      ]
+    },
+    {
+      "amount_threshold_1": 50000.0
+    },
+    50.0
+  ],
+  [
+    "Dormant_High_Value_Transaction",
+    {
+      "and": [
+        {
+          "==": [
+            {
+              "var": "p30d_txn_count"
+            },
+            0
+          ]
+        },
+        {
+          ">=": [
+            {
+              "var": "amount"
+            },
+            {
+              "var": "parameters.min_txn_amount"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "min_txn_amount": 1000.0
+    },
+    50.0
+  ],
+  [
+    "High_30D_Average_Spend",
+    {
+      ">": [
+        {
+          "var": "p30d_avg_amount"
+        },
+        {
+          "var": "parameters.avg_30d_threshold"
+        }
+      ]
+    },
+    {
+      "avg_30d_threshold": 50000.0
+    },
+    50.0
+  ],
+  [
+    "High_7D_Total_Spend",
+    {
+      ">": [
+        {
+          "var": "p7d_sum_amount"
+        },
+        {
+          "var": "parameters.sum_7d_threshold"
+        }
+      ]
+    },
+    {
+      "sum_7d_threshold": 15000.0
+    },
+    50.0
+  ],
+  [
+    "High_Value_Risky_Category",
+    {
+      "and": [
+        {
+          "in": [
+            {
+              "var": "merchant_category"
+            },
+            [
+              "Luxury Goods",
+              "Automotive"
+            ]
+          ]
+        },
+        {
+          ">=": [
+            {
+              "var": "total_amount_30m"
+            },
+            {
+              "var": "parameters.total_amount_threshold"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "total_amount_threshold": 10000.0
+    },
+    40.0
+  ],
+  [
+    "High_Velocity_Window",
+    {
+      ">=": [
+        {
+          "var": "txn_count_30m"
+        },
+        {
+          "var": "parameters.txn_count_threshold"
+        }
+      ]
+    },
+    {
+      "txn_count_threshold": 3
+    },
+    30.0
+  ],
+  [
+    "International_High_Limit",
+    {
+      "and": [
+        {
+          "==": [
+            {
+              "var": "is_international"
+            },
+            true
+          ]
+        },
+        {
+          ">": [
+            {
+              "var": "amount"
+            },
+            {
+              "var": "parameters.amount_threshold"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "amount_threshold": 5000.0
+    },
+    60.0
+  ],
+  [
+    "Late_Night_Transaction",
+    {
+      "and": [
+        {
+          ">=": [
+            {
+              "var": "hour"
+            },
+            {
+              "var": "parameters.min_hour"
+            }
+          ]
+        },
+        {
+          "<=": [
+            {
+              "var": "hour"
+            },
+            {
+              "var": "parameters.max_hour"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "min_hour": 0,
+      "max_hour": 4
+    },
+    30.0
+  ],
+  [
+    "Night_Owl_VPN",
+    {
+      "and": [
+        {
+          "==": [
+            {
+              "var": "is_active_vpn"
+            },
+            true
+          ]
+        },
+        {
+          "<": [
+            {
+              "var": "hour"
+            },
+            {
+              "var": "parameters.max_hour"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "max_hour": 5
+    },
+    40.0
+  ],
+  [
+    "Velocity_Amount",
+    {
+      ">=": [
+        {
+          "var": "total_amount_30m"
+        },
+        {
+          "var": "parameters.total_amount_threshold"
+        }
+      ]
+    },
+    {
+      "total_amount_threshold": 50000.0
+    },
+    30.0
+  ],
+  [
+    "VPN_International_Mismatch",
+    {
+      "and": [
+        {
+          "==": [
+            {
+              "var": "is_active_vpn"
+            },
+            true
+          ]
+        },
+        {
+          "==": [
+            {
+              "var": "is_international"
+            },
+            true
+          ]
+        }
+      ]
+    },
+    {},
+    60.0
+  ]
+]

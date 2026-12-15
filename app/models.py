@@ -1,4 +1,5 @@
 import uuid
+from sqlalchemy import CheckConstraint, Index, func
 from sqlalchemy import Column, Integer, Float, String, ForeignKey , DateTime ,Date ,Boolean,JSON
 from sqlalchemy.orm import relationship
 from datetime import datetime, timedelta
@@ -76,6 +77,21 @@ class TransactionScore(Base):
 
     # Workflow Status
     status = Column(String, default="OPEN")
+
+class TransactionReview(Base):
+    __tablename__ = "transaction_reviews"
+    __table_args__ = (
+        CheckConstraint("outcome IN ('CONFIRMED_FRAUD','CONFIRMED_LEGITIMATE','INCONCLUSIVE')"),
+        Index("ix_reviews_score_id", "transaction_score_id", "id"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    transaction_score_id = Column(String, ForeignKey("transaction_scores.id"), nullable=False)
+    outcome = Column(String, nullable=False)
+    reviewed_by = Column(String, nullable=False)
+    reviewed_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    reason = Column(String, nullable=False)
+
 
 # Rules Table 
 class Rule(Base):
