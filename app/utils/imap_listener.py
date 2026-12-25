@@ -11,13 +11,14 @@ import os
 
 # Import credentials from the UI service file to avoid duplication
 sys.path.append(os.path.join(os.path.dirname(__file__), '../../'))
+from app.database import DATABASE_URL as DB_URL
+
 try:
     from UI.email_service import SENDER_EMAIL, SENDER_PASSWORD
 except ImportError:
     SENDER_EMAIL = ""
     SENDER_PASSWORD = ""
 
-DB_URL = os.getenv("DATABASE_URL", "postgresql+psycopg2://fraud_user:securepassword@db:5432/fraud_db")
 
 def connect_db():
     # psycopg2.connect() requires 'postgresql://' not 'postgresql+psycopg2://'

@@ -2,6 +2,28 @@
 
 Risk Netra AI scores payments with XGBoost and configurable fraud rules. Analysts use a Streamlit dashboard to inspect transactions, review cases, adjust rules and manage models. PostgreSQL stores transaction history, scoring decisions and analyst feedback.
 
+[**Open the Streamlit demo**](https://fraudshield-hybrid.streamlit.app/) | [Run locally](#local-setup) | [Connect with pgAdmin](#connect-with-pgadmin)
+
+The public demo opens without an analyst account. Explore three synthetic customers, compare their latest payments with their histories and switch between a fixed score threshold and a fixed review budget. The six analyst pages, customer records, email actions, model controls and rule editing are available only in the private deployment.
+
+## Deployment overview
+
+```mermaid
+flowchart LR
+    Visitor --> Demo[Streamlit Cloud]
+    Demo --> Samples[Bundled synthetic payments]
+    Demo -. Optional read-only connection .-> Hosted[Supabase demo schema]
+    Analyst --> VPN[Tailscale]
+    VPN --> Dashboard[Private Streamlit dashboard]
+    VPN --> Gateway[Payment gateway]
+    Gateway --> API[FastAPI]
+    Dashboard --> Local[(Local PostgreSQL)]
+    API --> Local
+    Engineer --> pgAdmin
+    pgAdmin --> Local
+    pgAdmin -. Authorized reader .-> Hosted
+```
+
 ## Evaluation
 
 The corrected offline replay covered **306,369 transactions** with **1,337 labeled frauds**. The benchmark uses historical project data, including synthetic examples, and a separately fitted 23-feature model.
@@ -34,7 +56,7 @@ The separate [Kafka consumer](services/kafka_consumer.py) uses the higher of the
 | Path | Purpose |
 |---|---|
 | [app/](app/) | FastAPI routes, database models, email polling, feature builds, model snapshots, training worker and XGBoost training |
-| [UI/](UI/) | Dashboard authentication, review storage, email verification and six pages for live activity, customer history, cases, rules, artifacts and models |
+| [UI/](UI/) | Read-only public demo, analyst authentication, review storage, email verification and six pages for live activity, customer history, cases, rules, artifacts and models |
 | [rules/](rules/) | Starter JSON rules, database rule evaluation and hybrid scoring |
 | [ml_features/](ml_features/) | Point-in-time features, observations, SHAP, SQL, champion model and metadata |
 | [model_training/](model_training/) | Exploratory analysis, model notebooks and archived artifacts |
@@ -50,7 +72,55 @@ The separate [Kafka consumer](services/kafka_consumer.py) uses the higher of the
 
 ## Local setup
 
-Use Docker Compose, Git, Bash or Git Bash, OpenSSL and a Tailscale account. The Compose file includes development database credentials. Keep local email credentials in the ignored `app/.env` file.
+For the full stack, use Python 3.11+, Docker Compose, Git, Bash or Git Bash, OpenSSL and a Tailscale account. For the public demo alone, run `python -m pip install -r UI/requirements.txt` followed by `python -m streamlit run UI/main.py` from the repository root.
+
+### Private configuration
+
+For a fresh install, the setup script below generates two ignored files. Keep both private.
+
+| Location | Setting | Purpose |
+|---|---|---|
+| `.env` | `POSTGRES_PASSWORD`, `AIRFLOW_SECRET_KEY` | Local PostgreSQL and Airflow secrets |
+| `app/.env` | `DATABASE_URL` | Host scripts and notebooks. Compose supplies the internal database address to containers. |
+| `app/.env` | `SENDER_EMAIL`, `SENDER_PASSWORD` | Optional email verification |
+| `app/.env` | `SUPABASE_URL` | Optional private replication of transaction scores. Leave empty for a public demo. |
+| Streamlit Secrets | `DEMO_DATABASE_URL` | Optional read-only connection to a dedicated synthetic dataset |
+
+**Existing installations** should skip the generator. Set `POSTGRES_PASSWORD` in the root `.env` to the password of the existing `fraud_user` role and set `AIRFLOW_SECRET_KEY` to a private random value. For a password change, use `docker compose exec db psql -U fraud_user -d fraud_db`, run `\password fraud_user`, then update both local files and recreate the containers. Use a URL-safe password. Changing a Compose variable alone does not reset a password on an existing volume. Keep the host connection in `app/.env` and start notebooks from `model_training/`.
+
+### Connect with pgAdmin
+
+For local database inspection only, clone the project and run `python scripts/setup_local.py` once, then `docker compose up -d --build db api`. Wait for the API to initialize its tables.
+
+1. In pgAdmin choose **Servers > Register > Server**. Enter a name such as **Risk Netra Local**.
+2. In **Connection**, use host `127.0.0.1`, port `5433`, maintenance database `fraud_db`, username `fraud_user` and the private `POSTGRES_PASSWORD` from the root `.env`.
+3. Save and expand **Databases > fraud_db > Schemas > public > Tables**. Open the Query Tool and run the following query. A new installation starts with empty tables.
+
+```sql
+SELECT status, count(*) AS payments
+FROM public.transaction_scores
+GROUP BY status;
+```
+
+### Optional Supabase demo database
+
+Use a separate Supabase project containing only synthetic data. Engineers can also use these steps with a dedicated local demo database.
+
+1. As the database owner, run [demo.sql](docs/demo.sql) once in the SQL editor. It creates a private schema, an empty payments table and a read-only group role.
+2. Connect pgAdmin using the project's **Connect** panel. Copy the session pooler host, port, database and username exactly as displayed. Use SSL and the project's CA certificate with **Verify-Full**. See the [Supabase pgAdmin guide](https://supabase.com/docs/guides/database/pgadmin).
+3. In pgAdmin, right-click **demo > Tables > payments > Import/Export Data**. Import [history](test_data/three_payer_history.csv) and then [latest payments](test_data/three_payer_demo.csv) as CSV with header enabled. Verify `SELECT count(*) FROM demo.payments` returns 45.
+4. In **Login/Group Roles**, create a separate login for each authorized engineer and one for the app. Set a unique private password, allow login and inheritance, and add membership in `demo_reader`. Leave administrative privileges disabled. Verify each login can select from `demo.payments` and lacks write access. Share connection details privately.
+5. For a custom session pooler login use `<role>.<project-ref>` as the username. Use the app login only in Streamlit Secrets. Never use the owner password for the demo.
+
+### Streamlit Community Cloud
+
+Deploy branch `main` with entry point `UI/main.py` and set sharing to public. The default demo reads the two included CSVs and the saved evaluation report. No secrets are required. For hosted synthetic payments, add only this setting under **App settings > Secrets** using the app login and a URL-encoded password.
+
+```toml
+DEMO_DATABASE_URL = "postgresql://<role>.<project-ref>:<password>@<session-pooler-host>:5432/postgres"
+```
+
+Keep `RISK_NETRA_MODE` unset on the public deployment. The private Docker dashboard sets it to `analyst` and requires sign-in. Restrict the private dashboard to trusted tailnet members because they can register accounts. [Streamlit deployment](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy) | [Secrets management](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management)
 
 ### Clone and start the core services
 ```bash
@@ -67,8 +137,8 @@ printf 'payment:%s\n' "$(openssl passwd -6 -stdin < .local-secrets/payment-passw
 chmod 700 .local-secrets
 chmod 644 .local-secrets/payment.htpasswd
 
-# For email verification, set SENDER_EMAIL and SENDER_PASSWORD in app/.env after copying.
-cp -n app/.env.example app/.env
+# For email verification, set SENDER_EMAIL and SENDER_PASSWORD in app/.env after setup.
+python scripts/setup_local.py
 docker compose up -d --build db api training-worker dashboard dashboard-vpn payment-gateway mlflow
 docker compose ps
 ```

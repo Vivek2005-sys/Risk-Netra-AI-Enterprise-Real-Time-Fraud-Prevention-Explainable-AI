@@ -22,3 +22,8 @@ test_data/low_amount_merchant.csv
 test_data/normal_customer_9500.csv
 test_data/pure_ml_anomaly_cust_4444.csv
 test_data/pure_ml_anomaly_cust_5555.csv
+
+# Private deployment settings
+.env
+**/.env.*
+**/.streamlit/secrets.toml

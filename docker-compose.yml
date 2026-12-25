@@ -8,7 +8,7 @@ services:
       - "127.0.0.1:5433:5432"
     environment:
       POSTGRES_USER: fraud_user
-      POSTGRES_PASSWORD: securepassword
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: fraud_db
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -30,7 +30,7 @@ services:
     env_file:
       - app/.env
     environment:
-      - DATABASE_URL=postgresql+psycopg2://fraud_user:securepassword@db:5432/fraud_db
+      - DATABASE_URL=postgresql+psycopg2://fraud_user:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/fraud_db
       - MLFLOW_TRACKING_URI=http://mlflow:5000
     depends_on:
       db:
@@ -47,7 +47,7 @@ services:
     build: .
     command: uvicorn app.training_worker:app --host 0.0.0.0 --port 8001 --workers 1
     environment:
-      DATABASE_URL: postgresql+psycopg2://fraud_user:securepassword@db:5432/fraud_db
+      DATABASE_URL: postgresql+psycopg2://fraud_user:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/fraud_db
       MLFLOW_TRACKING_URI: http://mlflow:5000
       OPENBLAS_NUM_THREADS: 2
     volumes:
@@ -70,7 +70,9 @@ services:
     env_file:
       - app/.env
     environment:
-      - DATABASE_URL=postgresql+psycopg2://fraud_user:securepassword@db:5432/fraud_db
+      - RISK_NETRA_MODE=analyst
+      - SUPABASE_URL=
+      - DATABASE_URL=postgresql+psycopg2://fraud_user:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/fraud_db
       - MLFLOW_TRACKING_URI=http://mlflow:5000
     depends_on:
       db:
@@ -122,9 +124,9 @@ services:
     restart: always
     environment:
       - AIRFLOW__CORE__EXECUTOR=LocalExecutor
-      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=postgresql+psycopg2://fraud_user:securepassword@db:5432/airflow_db
+      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=postgresql+psycopg2://fraud_user:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/airflow_db
       - AIRFLOW__CORE__LOAD_EXAMPLES=False
-      - AIRFLOW__WEBSERVER__SECRET_KEY=fraud_detection_secret_key_12345
+      - AIRFLOW__WEBSERVER__SECRET_KEY=${AIRFLOW_SECRET_KEY:?Set AIRFLOW_SECRET_KEY in .env}
       - AIRFLOW__WEBSERVER__WEB_SERVER_WORKER_TIMEOUT=300
       - AIRFLOW__WEBSERVER__WORKERS=2
     ports:
@@ -147,9 +149,9 @@ services:
     restart: always
     environment:
       - AIRFLOW__CORE__EXECUTOR=LocalExecutor
-      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=postgresql+psycopg2://fraud_user:securepassword@db:5432/airflow_db
+      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=postgresql+psycopg2://fraud_user:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/airflow_db
       - AIRFLOW__CORE__LOAD_EXAMPLES=False
-      - AIRFLOW__WEBSERVER__SECRET_KEY=fraud_detection_secret_key_12345
+      - AIRFLOW__WEBSERVER__SECRET_KEY=${AIRFLOW_SECRET_KEY:?Set AIRFLOW_SECRET_KEY in .env}
       - AIRFLOW__LOGGING__SERVER_HOST=airflow-scheduler
     volumes:
       - ./dags:/opt/airflow/dags

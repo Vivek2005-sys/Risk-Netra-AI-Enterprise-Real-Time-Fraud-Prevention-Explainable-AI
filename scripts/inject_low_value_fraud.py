@@ -16,7 +16,12 @@ from sqlalchemy import create_engine, text
 
 random.seed(42)  # reproducibility, consistent with the rest of your project
 
-DB_URL = "postgresql://fraud_user:securepassword@localhost:5433/fraud_db"
+import os
+from pathlib import Path
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).resolve().parents[1] / "app" / ".env")
+DB_URL = os.environ["DATABASE_URL"]
 engine = create_engine(DB_URL)
 
 # How many victim customers to target, and how many fraud episodes each

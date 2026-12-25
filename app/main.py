@@ -386,14 +386,11 @@ def score_transaction(txn: TransactionRequest, db: Session = Depends(get_db)):
     db.add(new_test_score)
     db.commit()
 
-    # Non-blocking background sync to Supabase so Streamlit Cloud updates in real time
+    # Optional private replication. Public demos never use this connection.
+    supa_url = os.getenv("SUPABASE_URL")
     def _sync_to_supabase(row_data):
         try:
-            import psycopg2, json, os
-            supa_url = os.getenv(
-                "SUPABASE_URL",
-                "postgresql://postgres.gpsnxxeuffmwpyeipqml:%265bb5rB2bwVafpK@aws-1-ap-southeast-1.pooler.supabase.com:6543/postgres?sslmode=require"
-            )
+            import psycopg2
             conn = psycopg2.connect(supa_url, connect_timeout=5)
             cur = conn.cursor()
             cur.execute(
@@ -409,21 +406,22 @@ def score_transaction(txn: TransactionRequest, db: Session = Depends(get_db)):
             cur.close()
             conn.close()
         except Exception as ex:
-            logger.warning(f"Supabase background sync skipped: {ex}")
+            logger.warning("Supabase sync failed (%s)", type(ex).__name__)
 
-    import threading, json
-    threading.Thread(
-        target=_sync_to_supabase,
-        args=((
-            str(new_test_score.id), new_test_score.customer_id, new_test_score.amount,
-            new_test_score.merchant, new_test_score.merchant_category, new_test_score.transaction_date,
-            new_test_score.is_active_vpn, new_test_score.is_international,
-            json.dumps(new_test_score.observations), json.dumps(new_test_score.results),
-            new_test_score.velocity_30m_count, new_test_score.final_score,
-            new_test_score.status or "OPEN", new_test_score.txn_type or "Credit Card"
-        ),),
-        daemon=True
-    ).start()
+    if supa_url:
+        import threading, json
+        threading.Thread(
+            target=_sync_to_supabase,
+            args=((
+                str(new_test_score.id), new_test_score.customer_id, new_test_score.amount,
+                new_test_score.merchant, new_test_score.merchant_category, new_test_score.transaction_date,
+                new_test_score.is_active_vpn, new_test_score.is_international,
+                json.dumps(new_test_score.observations), json.dumps(new_test_score.results),
+                new_test_score.velocity_30m_count, new_test_score.final_score,
+                new_test_score.status or "OPEN", new_test_score.txn_type or "Credit Card"
+            ),),
+            daemon=True
+        ).start()
 
     # 5. Return Unified Hybrid Response
     return ScoreResponse(

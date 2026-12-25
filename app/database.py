@@ -10,9 +10,7 @@ if os.path.exists(env_path):
 else:
     load_dotenv()
 
-DATABASE_URL = os.getenv("DATABASE_URL")
-if not DATABASE_URL:
-    DATABASE_URL = "postgresql+psycopg2://fraud_user:securepassword@localhost:5433/fraud_db"
+DATABASE_URL = os.getenv("DATABASE_URL") or "postgresql://fraud_user@localhost:5433/fraud_db"
 
 # Create the SQLAlchemy engine
 engine = create_engine(DATABASE_URL, pool_pre_ping=True)

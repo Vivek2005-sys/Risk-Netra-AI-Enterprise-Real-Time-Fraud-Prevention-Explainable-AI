@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 
+from dotenv import dotenv_values
 import joblib
 import numpy as np
 import pandas as pd
@@ -20,7 +21,7 @@ ROOT = Path(__file__).resolve().parent
 THRESHOLD = 0.30
 MODEL = ROOT / "model_training/xgb_fraud_model.pkl"
 METADATA = MODEL.with_name("xgb_fraud_model_metadata.json")
-DEFAULT_DB = "postgresql://fraud_user:securepassword@localhost:5433/fraud_db"
+DEFAULT_DB = dotenv_values(ROOT / "app" / ".env").get("DATABASE_URL") or "postgresql://localhost:5433/fraud_db"
 
 
 def velocity(history, customer, timestamp, amount):

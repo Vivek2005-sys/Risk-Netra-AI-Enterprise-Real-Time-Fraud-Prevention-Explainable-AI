@@ -40,7 +40,7 @@ def get_db_url():
         return os.environ["DATABASE_URL"]
     if "DATABASE_URL" in st.secrets:
         return st.secrets["DATABASE_URL"]
-    return os.getenv("DATABASE_URL", "postgresql+psycopg2://fraud_user:securepassword@localhost:5433/fraud_db")
+    raise RuntimeError("Configure DATABASE_URL for the analyst dashboard.")
 
 @st.cache_resource
 def get_engine():
