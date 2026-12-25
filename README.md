@@ -54,8 +54,8 @@ Use Docker Compose, Git, Bash or Git Bash, OpenSSL and a Tailscale account. The 
 
 ### Clone and start the core services
 ```bash
-git clone https://github.com/Vivek2005-sys/Hybrid-ML-based-Fraud-Detection-system-.git
-cd Hybrid-ML-based-Fraud-Detection-system-
+git clone https://github.com/Vivek2005-sys/Risk-Netra-AI-Enterprise-Real-Time-Fraud-Prevention-Explainable-AI.git
+cd Risk-Netra-AI-Enterprise-Real-Time-Fraud-Prevention-Explainable-AI
 
 # First deployment: generate a payment credential (Bash or Git Bash with OpenSSL).
 # Keep the generated password private. Existing credentials are reused.
