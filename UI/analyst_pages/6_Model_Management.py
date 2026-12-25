@@ -146,12 +146,10 @@ def get_source_metrics():
         try:
             tx_cnt = conn.execute(text("SELECT count(*) FROM transactions;")).scalar() or 0
             live_cnt = conn.execute(text("SELECT count(*) FROM transaction_scores;")).scalar() or 0
-            # If transactions table holds a sample, display the true training baseline volume
-            if tx_cnt < 100000 and meta.get("total_records"):
-                tx_cnt = meta.get("total_records") - live_cnt
             return int(tx_cnt), int(live_cnt)
         except Exception:
-            return meta.get("total_records", 1532195), 1971
+            st.error("Database counts unavailable.")
+            st.stop()
 
 hist_count, live_count = get_source_metrics()
 
@@ -177,15 +175,15 @@ with col_left:
         st.divider()
         
         # Dynamic Data Sources Breakdown
-        st.markdown("##### Dynamic Training Sources")
+        st.markdown("##### Connected Database")
         st.markdown(f"""
         <div class='ds-card'>
             <div class='ds-row'>
-                <span class='ds-lbl'>📁 Historical Baseline (<code>transactions</code> table)</span>
+                <span class='ds-lbl'>📁 Historical sample (<code>transactions</code> table)</span>
                 <span class='ds-val'>{hist_count:,} records</span>
             </div>
             <div class='ds-row'>
-                <span class='ds-lbl'>⚡ Live FastAPI Ingested (<code>transaction_scores</code> table)</span>
+                <span class='ds-lbl'>⚡ Scored payments (<code>transaction_scores</code> table)</span>
                 <span class='ds-val'>{live_count:,} records</span>
             </div>
         </div>

@@ -1,6 +1,6 @@
 import streamlit as st
 import pandas as pd
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 import os
 import plotly.express as px
 
@@ -89,19 +89,27 @@ with header_r:
 if customer_id_query:
     clean_id = customer_id_query.strip().lstrip("C").lstrip("#")
     
+    if not clean_id.isascii() or not clean_id.isdigit() or len(clean_id) > 10 or int(clean_id) > 2147483647:
+        st.warning("Enter a numeric customer ID.")
+        st.stop()
+    params = {"customer_id": int(clean_id)}
+
     # 1. Fetch Customer Profile (Name, Email, Phone, Date of Birth)
     customer_profile = None
     try:
         with engine.connect() as conn:
-            query_cust = f"SELECT id, first_name, last_name, email, phone_number, date_of_birth FROM customers WHERE id = {int(clean_id)} LIMIT 1" if clean_id.isdigit() else f"SELECT id, first_name, last_name, email, phone_number, date_of_birth FROM customers WHERE id = '{clean_id}' LIMIT 1"
-            df_cust = pd.read_sql(query_cust, conn)
+            query_cust = text("""
+                SELECT id, first_name, last_name, email, phone_number, date_of_birth
+                FROM customers WHERE id = :customer_id
+            """)
+            df_cust = pd.read_sql(query_cust, conn, params=params)
             if not df_cust.empty:
                 customer_profile = df_cust.iloc[0].to_dict()
     except Exception:
         customer_profile = None
 
     # 2. Fetch Customer Historical Transactions
-    query_txns = f"""
+    query_txns = """
         SELECT 
             transaction_date,
             customer_id,
@@ -114,13 +122,13 @@ if customer_id_query:
             final_score as total_risk_score,
             results
         FROM transaction_scores
-        WHERE customer_id = '{clean_id}' OR customer_id = '{customer_id_query}'
+        WHERE customer_id = :customer_id
         ORDER BY transaction_date DESC;
     """
     
     try:
         with engine.connect() as conn:
-            df_txns = pd.read_sql(query_txns, conn)
+            df_txns = pd.read_sql(text(query_txns), conn, params=params)
     except Exception as e:
         df_txns = pd.DataFrame()
 

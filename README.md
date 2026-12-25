@@ -87,6 +87,21 @@ For a fresh install, the setup script below generates two ignored files. Keep bo
 
 **Existing installations** should skip the generator. Set `POSTGRES_PASSWORD` in the root `.env` to the password of the existing `fraud_user` role and set `AIRFLOW_SECRET_KEY` to a private random value. For a password change, use `docker compose exec db psql -U fraud_user -d fraud_db`, run `\password fraud_user`, then update both local files and recreate the containers. Use a URL-safe password. Changing a Compose variable alone does not reset a password on an existing volume. Keep the host connection in `app/.env` and start notebooks from `model_training/`.
 
+### Sync an existing dashboard sample
+
+For a hosted copy of the analyst database, keep the full training history on the local machine. The target needs the application's existing `transactions`, `customers`, `rules`, `artifacts` and `transaction_scores` tables. Start local PostgreSQL, install the root dependencies and run this from the project root with the project reference and session pooler hostname from Supabase **Connect**.
+
+```bash
+python scripts/sync_dashboard.py --project PROJECT_REF --host SESSION_POOLER_HOST --enable-writer --setup-account
+docker compose up -d --no-deps api
+```
+
+The script prompts privately for the database password. It initializes authentication and review tables, adds missing customer IDs with placeholder profiles, copies missing rules and checks the latest 2,500 local scores by ID. Existing cloud rows take precedence. Raw transactions, training features, local accounts and review histories stay local. The script checks the historical transaction count before committing.
+
+- `--setup-account` prompts for a new analyst only when the hosted account table is empty. Point Streamlit's private `DATABASE_URL` at this database using its own application credentials.
+- `--enable-writer` provisions a dedicated score writer when `SUPABASE_URL` is empty. Only the writer connection is saved in the ignored `app/.env`. Restart separately running Kafka consumers to load it.
+- The API and Kafka consumer forward new scores after local commit. Forwarding is best effort. Rerun the script to fill recent gaps after an outage. The 2,500-row limit applies to each reconciliation scan. Cloud scores accumulate until you apply a separate retention policy.
+
 ### Connect with pgAdmin
 
 For local database inspection only, clone the project and run `python scripts/setup_local.py` once, then `docker compose up -d --build db api`. Wait for the API to initialize its tables.

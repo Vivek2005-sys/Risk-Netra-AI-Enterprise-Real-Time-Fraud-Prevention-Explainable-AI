@@ -1,7 +1,7 @@
 fastapi
 pandas
 uvicorn[standard]
-sqlalchemy
+sqlalchemy>=2.0.36
 psycopg2-binary
 python-dotenv
 Faker==22.6.0

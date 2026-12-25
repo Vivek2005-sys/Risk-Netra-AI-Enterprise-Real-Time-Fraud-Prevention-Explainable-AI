@@ -1,7 +1,7 @@
 from fastapi import Request
 from fastapi.responses import RedirectResponse
 import json
-import os
+from app.score_sync import queue_score
 import asyncio
 import time
 from uuid import UUID, uuid4
@@ -386,42 +386,7 @@ def score_transaction(txn: TransactionRequest, db: Session = Depends(get_db)):
     db.add(new_test_score)
     db.commit()
 
-    # Optional private replication. Public demos never use this connection.
-    supa_url = os.getenv("SUPABASE_URL")
-    def _sync_to_supabase(row_data):
-        try:
-            import psycopg2
-            conn = psycopg2.connect(supa_url, connect_timeout=5)
-            cur = conn.cursor()
-            cur.execute(
-                """INSERT INTO transaction_scores
-                   (id, customer_id, amount, merchant, merchant_category, transaction_date,
-                    is_active_vpn, is_international, observations, results, velocity_30m_count,
-                    final_score, status, txn_type)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                   ON CONFLICT (id) DO NOTHING;""",
-                row_data
-            )
-            conn.commit()
-            cur.close()
-            conn.close()
-        except Exception as ex:
-            logger.warning("Supabase sync failed (%s)", type(ex).__name__)
-
-    if supa_url:
-        import threading, json
-        threading.Thread(
-            target=_sync_to_supabase,
-            args=((
-                str(new_test_score.id), new_test_score.customer_id, new_test_score.amount,
-                new_test_score.merchant, new_test_score.merchant_category, new_test_score.transaction_date,
-                new_test_score.is_active_vpn, new_test_score.is_international,
-                json.dumps(new_test_score.observations), json.dumps(new_test_score.results),
-                new_test_score.velocity_30m_count, new_test_score.final_score,
-                new_test_score.status or "OPEN", new_test_score.txn_type or "Credit Card"
-            ),),
-            daemon=True
-        ).start()
+    queue_score(new_test_score)
 
     # 5. Return Unified Hybrid Response
     return ScoreResponse(

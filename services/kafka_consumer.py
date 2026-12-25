@@ -24,6 +24,7 @@ from pydantic import BaseModel
 from typing import Optional
 
 from app.database import SessionLocal
+from app.score_sync import queue_score
 from app import models
 from rules import rule_engine
 
@@ -182,6 +183,7 @@ class ScoringConsumer:
             )
             db.add(db_score)
             db.commit()
+            queue_score(db_score)
         except Exception as e:
             db.rollback()
 
