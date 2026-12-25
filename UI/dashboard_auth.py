@@ -80,12 +80,23 @@ def provision_first_account(conn, name, email, password, code, expected):
 
 def login_page():
     st.title("Risk Netra AI")
+    try:
+        engine = account_engine()
+        with engine.connect() as conn:
+            has_accounts = conn.scalar(text("SELECT EXISTS (SELECT 1 FROM dashboard_users)"))
+    except (SQLAlchemyError, KeyError, FileNotFoundError, ValueError):
+        st.error("Cannot initialize dashboard_users. Check the dashboard database connection and table permissions.")
+        return
+
     mode = "Sign in"
     setup_code = os.getenv("DASHBOARD_SETUP_CODE", "")
     if os.getenv("RISK_NETRA_MODE") == "analyst":
         mode = st.radio("Account access", ["Sign in", "Create account"], horizontal=True)
-    elif len(setup_code) >= 32:
+    elif not has_accounts and len(setup_code) >= 32:
         mode = st.radio("Account access", ["Sign in", "Set up first account"], horizontal=True)
+    elif not has_accounts:
+        st.info("No analyst account is configured for this dashboard. Contact the dashboard owner.")
+        return
     with st.form("login" if mode == "Sign in" else "registration", clear_on_submit=True):
         if mode != "Sign in":
             name = st.text_input("Name")
@@ -99,7 +110,7 @@ def login_page():
     if not submitted:
         return
     try:
-        with account_engine().begin() as conn:
+        with engine.begin() as conn:
             if mode == "Set up first account":
                 provision_first_account(conn, name, email, password, code, setup_code)
             elif mode == "Create account":
