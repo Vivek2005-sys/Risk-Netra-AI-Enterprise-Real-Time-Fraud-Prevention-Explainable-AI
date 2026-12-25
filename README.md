@@ -40,8 +40,8 @@ The separate [Kafka consumer](services/kafka_consumer.py) uses the higher of the
 | [model_training/](model_training/) | Exploratory analysis, model notebooks and archived artifacts |
 | [dags/](dags/) | Daily feature build at midnight IST and Sunday retraining after feature verification |
 | [services/](services/) | Kafka topic setup, producer, consumer and benchmark client |
-| [scripts/](scripts/) | Demo generation, rule migration, comparison utilities and regression tests |
-| [test_data/](test_data/) | Sample payments, customer scenarios and benchmark CSVs |
+| [scripts/](scripts/) | Demo generation, rule migration and regression tests |
+| [test_data/](test_data/) | Payment scenarios and three-payer history with the required scoring fields |
 | [vpn/](vpn/) and [monitoring/](monitoring/) | Tailscale forwarding, Nginx payment access, Docker log access and Airflow log collection |
 | [docs/](docs/) and [eval.py](eval.py) | Project page, corrected evaluation, frozen rules and archived replay |
 | [Dockerfile](Dockerfile), [Compose](docker-compose.yml), [dependencies](requirements.txt) | Container build, service configuration and Python packages |

@@ -34,3 +34,14 @@ ml_features/versions/
 /test_data/6017_cust.csv
 /test_data/error debugging.txt
 /Final_poster.pdf
+
+# Retired comparison, generated replay model and legacy CSV exports
+/scripts/compare_rules_vs_ml.py
+/docs/evaluation/corrected_holdout_model.ubj
+/test_data/benchmark_500_transactions.csv
+/test_data/examiner_demo_customers.csv
+/test_data/low_amount_fraud_cust_8812.csv
+/test_data/low_amount_merchant.csv
+/test_data/normal_customer_9500.csv
+/test_data/pure_ml_anomaly_cust_4444.csv
+/test_data/pure_ml_anomaly_cust_5555.csv

@@ -11,7 +11,7 @@ python -c "from pathlib import Path; p=Path('docs/evaluation/rules.json'); p.wri
 python -m docs.evaluation.evaluate_corrected
 ```
 
-The command overwrites `corrected_results.json` and `corrected_holdout_model.ubj`. A different database snapshot can change the results.
+The replay overwrites `corrected_results.json` and generates `corrected_holdout_model.ubj` locally. Git ignores this model. Its SHA-256 digest is recorded in the results. A different database snapshot can change the results.
 
 ## Archived 20-feature benchmark
 
