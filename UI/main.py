@@ -8,7 +8,7 @@ st.set_page_config(
     layout="wide"
 )
 
-if os.getenv("RISK_NETRA_MODE") != "analyst":
+if os.getenv("RISK_NETRA_MODE") == "demo":
     from public_demo import render_demo
 
     st.navigation([st.Page(render_demo, title="Risk Netra AI")], position="hidden").run()

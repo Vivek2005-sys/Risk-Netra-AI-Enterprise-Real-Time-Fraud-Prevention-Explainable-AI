@@ -64,7 +64,9 @@ def authenticate(conn, email, password):
 
 def login_page():
     st.title("Risk Netra AI")
-    mode = st.radio("Account access", ["Sign in", "Create account"], horizontal=True)
+    mode = "Sign in"
+    if os.getenv("RISK_NETRA_MODE") == "analyst":
+        mode = st.radio("Account access", ["Sign in", "Create account"], horizontal=True)
     with st.form("login" if mode == "Sign in" else "registration", clear_on_submit=True):
         name = st.text_input("Name") if mode == "Create account" else ""
         email = st.text_input("Email")

@@ -2,26 +2,25 @@
 
 Risk Netra AI scores payments with XGBoost and configurable fraud rules. Analysts use a Streamlit dashboard to inspect transactions, review cases, adjust rules and manage models. PostgreSQL stores transaction history, scoring decisions and analyst feedback.
 
-[**Open the Streamlit demo**](https://fraudshield-hybrid.streamlit.app/) | [Run locally](#local-setup) | [Connect with pgAdmin](#connect-with-pgadmin)
+[**Open the Risk Netra dashboard**](https://fraudshield-hybrid.streamlit.app/) | [Run locally](#local-setup) | [Connect with pgAdmin](#connect-with-pgadmin)
 
-The public demo opens without an analyst account. Explore three synthetic customers, compare their latest payments with their histories and switch between a fixed score threshold and a fixed review budget. The six analyst pages, customer records, email actions, model controls and rule editing are available only in the private deployment.
+Sign in to open Live Dashboard, Customer History, Investigation Desk, Rules, Feature Builder and Model Management. The Live Dashboard shows the transaction feed, filters, risk scores and transaction inspector. The optional read-only demo runs separately with synthetic data.
 
 ## Deployment overview
 
 ```mermaid
 flowchart LR
-    Visitor --> Demo[Streamlit Cloud]
-    Demo --> Samples[Bundled synthetic payments]
-    Demo -. Optional read-only connection .-> Hosted[Supabase demo schema]
+    Analyst --> Cloud[Streamlit Cloud dashboard]
+    Cloud --> Hosted[Hosted PostgreSQL]
     Analyst --> VPN[Tailscale]
-    VPN --> Dashboard[Private Streamlit dashboard]
+    VPN --> Dashboard[Local Streamlit dashboard]
     VPN --> Gateway[Payment gateway]
     Gateway --> API[FastAPI]
     Dashboard --> Local[(Local PostgreSQL)]
     API --> Local
     Engineer --> pgAdmin
     pgAdmin --> Local
-    pgAdmin -. Authorized reader .-> Hosted
+    pgAdmin -. Authorized reader .-> Samples[Supabase demo schema]
 ```
 
 ## Evaluation
@@ -72,7 +71,7 @@ The separate [Kafka consumer](services/kafka_consumer.py) uses the higher of the
 
 ## Local setup
 
-For the full stack, use Python 3.11+, Docker Compose, Git, Bash or Git Bash, OpenSSL and a Tailscale account. For the public demo alone, run `python -m pip install -r UI/requirements.txt` followed by `python -m streamlit run UI/main.py` from the repository root.
+For the full stack, use Python 3.11+, Docker Compose, Git, Bash or Git Bash, OpenSSL and a Tailscale account. For the public demo alone, run `python -m pip install -r UI/requirements.txt` followed in Bash by `RISK_NETRA_MODE=demo python -m streamlit run UI/main.py` from the repository root.
 
 ### Private configuration
 
@@ -114,13 +113,11 @@ Use a separate Supabase project containing only synthetic data. Engineers can al
 
 ### Streamlit Community Cloud
 
-Deploy branch `main` with entry point `UI/main.py` and set sharing to public. The default demo reads the two included CSVs and the saved evaluation report. No secrets are required. For hosted synthetic payments, add only this setting under **App settings > Secrets** using the app login and a URL-encoded password.
+Deploy branch `main` with entry point `UI/main.py`. Leave `RISK_NETRA_MODE` unset to use the original sign-in screen and six-page dashboard with existing analyst accounts. Configure `DATABASE_URL` under **App settings > Secrets** with a private SQLAlchemy PostgreSQL connection URL for the application database. The dashboard needs the application tables and permission to initialize the authentication schema. Account creation is available in the private Docker deployment with `RISK_NETRA_MODE=analyst`. Use a trusted private instance connected to the same database to provision accounts.
 
-```toml
-DEMO_DATABASE_URL = "postgresql://<role>.<project-ref>:<password>@<session-pooler-host>:5432/postgres"
-```
+For a separate read-only deployment, set `RISK_NETRA_MODE = "demo"` in Streamlit Secrets. This loads the bundled synthetic CSVs and saved benchmark. Optionally set `DEMO_DATABASE_URL` to the dedicated read-only connection described above.
 
-Keep `RISK_NETRA_MODE` unset on the public deployment. The private Docker dashboard sets it to `analyst` and requires sign-in. Restrict the private dashboard to trusted tailnet members because they can register accounts. [Streamlit deployment](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy) | [Secrets management](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management)
+[Streamlit deployment](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy) | [Secrets management](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management)
 
 ### Clone and start the core services
 ```bash
