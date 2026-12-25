@@ -10,6 +10,35 @@ import streamlit as st
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def sample_cases(status_filter):
+    data = scored_payments()
+    cases = data.loc[data.final_action.isin(["REVIEW", "BLOCK"])].copy()
+    cases["id"] = [f"DEMO-{index:04d}" for index in cases.index]
+    cases["status"] = "OPEN"
+    for field in ("max_rule_score", "triggered_rules", "ml_narrative"):
+        cases[field] = cases["results"].map(lambda result: result[field])
+    if status_filter == "Resolved (CLOSED)":
+        return cases.iloc[:0]
+    return cases.sort_values("total_risk_score", ascending=False)
+
+
+def sample_rules():
+    rules = json.loads((ROOT / "docs/evaluation/rules.json").read_text())
+    frame = pd.DataFrame(rules, columns=["rule_name", "logic", "parameters", "score_impact"])
+    frame["id"] = frame.rule_name
+    frame["is_active"] = True
+    return frame
+
+
+def sample_features():
+    return pd.DataFrame([
+        {"name": "last10days_txn_count", "lookback_hours": 240, "description": "Payment count"},
+        {"name": "last14days_txn_count", "lookback_hours": 336, "description": "Payment count"},
+        {"name": "last3days_distinct_categories_count", "lookback_hours": 72,
+         "description": "Distinct merchant categories"},
+    ])
+
+
 @st.cache_data
 def scored_payments():
     """Join the frozen version 6 replay to the bundled synthetic transactions."""

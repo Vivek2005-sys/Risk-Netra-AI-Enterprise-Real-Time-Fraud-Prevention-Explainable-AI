@@ -37,6 +37,8 @@ with col_h2:
     st.write("")
     status_filter = st.selectbox("Status Filter", ["Pending (OPEN/CLAIMED)", "Resolved (CLOSED)", "All Cases"])
 
+viewer = not st.session_state["account"].get("is_analyst")
+
 def get_db_url():
     if os.getenv("DATABASE_URL"):
         return os.environ["DATABASE_URL"]
@@ -53,6 +55,9 @@ def get_engine():
     return engine
 
 def get_cases():
+    if viewer:
+        from public_demo import sample_cases
+        return sample_cases(status_filter)
     engine = get_engine()
     with engine.connect() as conn:
         try:
@@ -88,6 +93,8 @@ def get_cases():
             return pd.DataFrame()
 
 def save_decision(case, outcome=None, reason=""):
+    if viewer:
+        st.stop()
     case_id = case["id"]
     expected_review = None if pd.isna(case["review_id"]) else int(case["review_id"])
     with get_engine().begin() as conn:
@@ -142,7 +149,7 @@ with col_queue:
 # RIGHT: Dual Rule + ML Inspector & Decision Center
 with col_detail:
     with st.container(height=660, border=True):
-        if not df_filtered.empty and len(selected_rows) > 0:
+        if not df_filtered.empty and selected_rows and selected_rows[0] < len(df_filtered):
             row_idx = selected_rows[0]
             case = df_filtered.iloc[row_idx]
             case_id = case['id']
@@ -188,7 +195,9 @@ with col_detail:
 
             # Resolution Center
             st.markdown("##### Analyst Decision")
-            if status == "CLOSED":
+            if viewer:
+                st.info("This sample case is pending review. Only analysts can record decisions.")
+            elif status == "CLOSED":
                 if pd.notna(case["outcome"]):
                     st.write(case["outcome"], "?", case["reviewed_by"], "?", str(case["reviewed_at"]))
                     if pd.notna(case["reviewer_id"]):

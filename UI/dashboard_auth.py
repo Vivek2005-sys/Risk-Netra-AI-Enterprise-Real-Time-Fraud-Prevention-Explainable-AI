@@ -77,6 +77,10 @@ def authenticate(conn, email, password):
 def provision_first_account(conn, name, email, password, code, expected):
     if len(expected) < 32 or not hmac.compare_digest(code.encode(), expected.encode()):
         raise RegistrationError("Invalid setup code.")
+    create_first_analyst(conn, name, email, password)
+
+
+def create_first_analyst(conn, name, email, password):
     conn.execute(text("LOCK TABLE dashboard_users IN SHARE ROW EXCLUSIVE MODE"))
     if conn.scalar(text("SELECT EXISTS (SELECT 1 FROM dashboard_users)")):
         raise RegistrationError("An analyst account already exists. Sign in instead.")
@@ -108,7 +112,7 @@ def login_page():
     else:
         options = ["Sign in", "Create account"]
     mode = st.radio("Account access", options, horizontal=True)
-    if mode == "Create account" and not private:
+    if mode == "Create account" and has_accounts:
         st.caption("New accounts have read-only access to the sample dashboard.")
     with st.form("login" if mode == "Sign in" else "registration", clear_on_submit=True):
         if mode != "Sign in":
@@ -127,7 +131,10 @@ def login_page():
             if mode == "Set up first account":
                 provision_first_account(conn, name, email, password, code, setup_code)
             elif mode == "Create account":
-                register(conn, name, email, password, is_analyst=private)
+                if private and not has_accounts:
+                    create_first_analyst(conn, name, email, password)
+                else:
+                    register(conn, name, email, password)
             else:
                 account = authenticate(conn, email, password)
     except RegistrationError as exc:

@@ -65,15 +65,11 @@ models_page = st.Page(
     icon="🧠"
 )
 
-# Create the navigation menu
-if st.session_state["account"].get("is_analyst"):
-    pages = [dashboard_page, history_page, case_page, rules_page, artifacts_page, models_page]
-else:
+pages = [dashboard_page, history_page, case_page, rules_page, artifacts_page, models_page]
+if not st.session_state["account"].get("is_analyst"):
     from public_demo import show_performance
 
     st.sidebar.caption("Read-only access to synthetic payments")
-    pages = [dashboard_page, history_page, st.Page(show_performance, title="Model Performance")]
-pg = st.navigation(pages)
+    pages.append(st.Page(show_performance, title="Model Performance"))
 
-# Run the selected page
-pg.run()
+st.navigation(pages).run()

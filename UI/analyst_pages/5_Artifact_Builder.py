@@ -5,7 +5,6 @@ import os
 import uuid
 
 # Page Configuration
-st.set_page_config(page_title="Feature Builder", page_icon="⚡", layout="wide")
 
 # Custom Styling (matching our clean, dark theme)
 st.markdown("""
@@ -85,6 +84,8 @@ st.markdown("""
 st.markdown("<div class='main-header'>Feature Builder</div>", unsafe_allow_html=True)
 st.markdown("<div class='sub-header'>Create custom time-window aggregations across customer transaction history for ML model training and scoring.</div>", unsafe_allow_html=True)
 
+viewer = not st.session_state["account"].get("is_analyst")
+
 def get_db_url():
     if os.getenv("DATABASE_URL"):
         return os.environ["DATABASE_URL"]
@@ -96,7 +97,6 @@ def get_db_url():
 def get_engine():
     return create_engine(get_db_url())
 
-engine = get_engine()
 
 # Fetch Defined Features
 def get_features():
@@ -106,7 +106,12 @@ def get_features():
         except Exception:
             return pd.DataFrame()
 
-df_features = get_features()
+if viewer:
+    from public_demo import sample_features
+    df_features = sample_features()
+else:
+    engine = get_engine()
+    df_features = get_features()
 
 col_left, col_right = st.columns([1, 1.6])
 
@@ -135,16 +140,17 @@ with col_left:
                 with c1:
                     st.markdown(f"**`{row['name']}`**")
                     st.caption(f"{row['description'] or row['aggregation']} (Last {days_label} days)")
-                with c2:
-                    with st.popover("Delete"):
-                        st.write("Delete this feature?")
-                        if st.button("Confirm", key=f"del_{row['id']}", type="primary"):
-                            try:
-                                with engine.begin() as conn:
-                                    conn.execute(text("DELETE FROM artifacts WHERE id = :id"), {"id": row['id']})
-                                st.rerun()
-                            except Exception as e:
-                                st.error(f"Error: {e}")
+                if not viewer:
+                    with c2:
+                        with st.popover("Delete"):
+                            st.write("Delete this feature?")
+                            if st.button("Confirm", key=f"del_{row['id']}", type="primary"):
+                                try:
+                                    with engine.begin() as conn:
+                                        conn.execute(text("DELETE FROM artifacts WHERE id = :id"), {"id": row['id']})
+                                    st.rerun()
+                                except Exception as e:
+                                    st.error(f"Error: {e}")
                 st.divider()
         
         # Display Core Features
@@ -157,7 +163,7 @@ with col_left:
 # ==================== RIGHT PANEL: DEFINE NEW FEATURE ====================
 with col_right:
     with st.container(height=650, border=True):
-        st.markdown("#### Define New Feature")
+        st.markdown("#### Feature preview" if viewer else "#### Define New Feature")
         
         metric_map = {
             "Transaction Amount": {
@@ -194,16 +200,16 @@ with col_right:
         
         c1, c2, c3 = st.columns([1, 1.4, 1.2])
         with c1:
-            days = st.number_input("Time Window (Days)", min_value=1, max_value=365, value=10, step=1)
+            days = st.number_input("Time Window (Days)", min_value=1, max_value=365, value=10, step=1, disabled=viewer)
         with c2:
-            selected_metric_label = st.selectbox("Target Metric", list(metric_map.keys()))
+            selected_metric_label = st.selectbox("Target Metric", list(metric_map.keys()), index=1 if viewer else 0, disabled=viewer)
         
         metric_cfg = metric_map[selected_metric_label]
         with c3:
             selected_agg = st.selectbox(
                 "Aggregation",
                 metric_cfg["aggs"],
-                disabled=(len(metric_cfg["aggs"]) == 1)
+                disabled=viewer or len(metric_cfg["aggs"]) == 1
             )
         
         # Build dynamic variable name and description
@@ -239,7 +245,7 @@ with col_right:
         
         st.info("Features defined here are automatically evaluated in `ml_features/observations.py` during live scoring and included when retraining continuous XGBoost models.")
         
-        if st.button("Save Feature", type="primary", use_container_width=True):
+        if not viewer and st.button("Save Feature", type="primary", use_container_width=True):
             try:
                 new_id = str(uuid.uuid4())
                 lookback_hours = float(days * 24.0)

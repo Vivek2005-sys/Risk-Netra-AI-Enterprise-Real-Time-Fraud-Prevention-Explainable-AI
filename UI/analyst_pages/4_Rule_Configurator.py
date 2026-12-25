@@ -30,6 +30,8 @@ st.markdown("""
 st.title("⚡ Rules Studio")
 st.caption("Define and manage business rules for fraud detection using condition groups.")
 
+viewer = not st.session_state["account"].get("is_analyst")
+
 def get_db_url():
     if os.getenv("DATABASE_URL"):
         return os.environ["DATABASE_URL"]
@@ -41,14 +43,18 @@ def get_db_url():
 def get_engine():
     return create_engine(get_db_url())
 
-engine = get_engine()
 
 def get_rules():
     with engine.connect() as conn:
         df = pd.read_sql("SELECT * FROM rules ORDER BY rule_name", conn)
     return df
 
-df_rules = get_rules()
+if viewer:
+    from public_demo import sample_rules
+    df_rules = sample_rules()
+else:
+    engine = get_engine()
+    df_rules = get_rules()
 
 # Clean, simple fields without technical category tags
 RAW_FIELDS = {
@@ -171,7 +177,7 @@ with col_left:
         
         search_term = st.text_input("🔍 Search Rule", placeholder="e.g. Credit Card or Amount")
         
-        if st.button("➕ Create New Rule", use_container_width=True):
+        if not viewer and st.button("➕ Create New Rule", use_container_width=True):
             st.session_state.selected_rule_id = "NEW_RULE"
             st.session_state.new_group_count = 1
             st.session_state.new_g1_count = 1
@@ -181,7 +187,7 @@ with col_left:
         st.divider()
         
         if search_term:
-            df_display = df_rules[df_rules['rule_name'].str.contains(search_term, case=False)]
+            df_display = df_rules[df_rules['rule_name'].str.contains(search_term, case=False, regex=False)]
         else:
             df_display = df_rules
             
@@ -204,8 +210,27 @@ with col_left:
 with col_right:
     with st.container(height=720, border=True):
         if not selected_rule_id or df_rules.empty:
-            st.info("Select a rule from the left panel or click '➕ Create New Rule' to start.")
+            st.info("No matching rule." if viewer else "Select a rule from the left panel or click '➕ Create New Rule' to start.")
         
+        elif viewer:
+            rule = df_rules.loc[df_rules["id"] == selected_rule_id].iloc[0]
+            st.subheader(rule["rule_name"])
+            st.metric("Score impact", f"{rule['score_impact']:.0f} / 100")
+            st.markdown("##### Rule conditions")
+            for index, group in enumerate(parse_logic_to_groups(rule["logic"])):
+                if index:
+                    st.markdown("**OR**")
+                with st.container(border=True):
+                    for position, clause in enumerate(group):
+                        field = clause["field"]
+                        label = RAW_FIELDS.get(field, {}).get("label", field)
+                        value = clause["val"]
+                        if isinstance(value, str) and value.startswith("parameters."):
+                            value = rule["parameters"].get(value.split(".", 1)[1], value)
+                        prefix = "AND " if position else ""
+                        st.text(f"{prefix}{label} {clause['op']} {value}")
+            with st.expander("View benchmark rule"):
+                st.json({"logic": rule["logic"], "parameters": rule["parameters"]})
         elif selected_rule_id == "NEW_RULE":
             st.markdown("### ➕ Create New Rule")
             

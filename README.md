@@ -4,9 +4,9 @@ Risk Netra AI scores payments with XGBoost and configurable fraud rules. Analyst
 
 [**Open the Risk Netra dashboard**](https://fraudshield-hybrid.streamlit.app/) | [Run locally](#local-setup) | [Connect with pgAdmin](#connect-with-pgadmin)
 
-Choose **Continue as Demo User** for instant access or **Create account** to register with a name, email and password of 12 to 256 characters. Both options open the original Live Dashboard and Customer History with 53 synthetic payments and a separate Model Performance page. The sample scores come from a frozen replay with XGBoost version 6 and the benchmark rules. Signing out clears the demo session.
+Choose **Continue as Demo User** for instant access or **Create account** to register with a name, email and password of 12 to 256 characters. Both options provide read-only access to all six dashboard pages and the Model Performance report. Visitors can inspect 53 synthetic payments, flagged cases, the benchmark rules, feature definitions and saved model metadata. The sample scores come from a frozen replay with XGBoost version 6 and the benchmark rules. Signing out clears the demo session.
 
-Analysts sign in to see the connected database, Investigation Desk, Rules, Feature Builder and Model Management. Existing analyst accounts retain access after the role migration.
+Analysts sign in to see the connected database, Investigation Desk, Rules, Feature Builder and Model Management. Existing analyst accounts retain access after the role migration. Only analysts can change rules or features, send verification emails or resolve cases.
 
 ## Deployment overview
 
@@ -130,7 +130,7 @@ Use a separate Supabase project containing only synthetic data. Engineers can al
 
 ### Streamlit Community Cloud
 
-Deploy branch `main` with entry point `UI/main.py`. Leave `RISK_NETRA_MODE` unset to use the original sign-in screen and six-page dashboard with existing analyst accounts. Configure `DATABASE_URL` under **App settings > Secrets** with a private SQLAlchemy PostgreSQL connection URL for the application database. The dashboard needs the application tables and permission to initialize the authentication schema. Public registration creates read-only viewer accounts. Only the private Docker deployment with `RISK_NETRA_MODE=analyst` supports registering new analysts. Restrict that deployment to trusted users. Accounts belong to the database specified by `DATABASE_URL`. The VPN dashboard and Cloud share accounts only when both point to the same account database. Login initializes `dashboard_users` independently of the case review tables. The first launch requires permission to add the `is_analyst` column. Alternatively, run [auth_schema.sql](UI/auth_schema.sql) as the table owner first.
+Deploy branch `main` with entry point `UI/main.py`. Leave `RISK_NETRA_MODE` unset to use the original sign-in screen and six-page dashboard with existing analyst accounts. Configure `DATABASE_URL` under **App settings > Secrets** with a private SQLAlchemy PostgreSQL connection URL for the application database. The dashboard needs the application tables and permission to initialize the authentication schema. Public registration creates read-only viewer accounts. The private Docker deployment can bootstrap its first analyst. Subsequent self-registrations are viewers. Restrict that deployment to trusted users. Accounts belong to the database specified by `DATABASE_URL`. The VPN dashboard and Cloud share accounts only when both point to the same account database. Login initializes `dashboard_users` independently of the case review tables. The first launch requires permission to add the `is_analyst` column. Alternatively, run [auth_schema.sql](UI/auth_schema.sql) as the table owner first.
 
 **First cloud account**. For an empty hosted account table, generate a random setup code locally. On Windows, the following PowerShell command copies the complete setting to the clipboard.
 
@@ -138,7 +138,7 @@ Deploy branch `main` with entry point `UI/main.py`. Leave `RISK_NETRA_MODE` unse
 python -c 'import secrets; print(secrets.token_hex(32))' | ForEach-Object { 'DASHBOARD_SETUP_CODE = "' + $_ + '"' } | Set-Clipboard
 ```
 
-Append the setting at the top level of Streamlit Cloud Secrets, preserving `DATABASE_URL`. Save, then select **Set up first account**. Enter the code value without the quotes, your email, name and a new password of at least 12 characters. After registration, remove only the setup setting and sign in. The setup code works only while the account table is empty. For additional users use a trusted private instance connected to the same database.
+Append the setting at the top level of Streamlit Cloud Secrets, preserving `DATABASE_URL`. Save, then select **Set up first account**. Enter the code value without the quotes, your email, name and a new password of at least 12 characters. After registration, remove only the setup setting and sign in. The setup code works only while the account table is empty. Additional analysts require the database owner to grant the analyst role to a verified account.
 
 For a separate read-only deployment, set `RISK_NETRA_MODE = "demo"` in Streamlit Secrets. This loads the bundled synthetic CSVs and saved benchmark. Optionally set `DEMO_DATABASE_URL` to the dedicated read-only connection described above.
 

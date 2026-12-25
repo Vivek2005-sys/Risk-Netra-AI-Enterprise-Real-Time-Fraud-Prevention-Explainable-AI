@@ -5,7 +5,6 @@ import pandas as pd
 from sqlalchemy import create_engine, text
 
 # Page Configuration
-st.set_page_config(page_title="Model Management", page_icon="🧠", layout="wide")
 
 # Custom Styling (matching clean dark theme)
 st.markdown("""
@@ -106,6 +105,8 @@ st.markdown("""
 st.markdown("<div class='main-header'>Model Management</div>", unsafe_allow_html=True)
 st.markdown("<div class='sub-header'>Continuous dynamic retraining and pipeline orchestration for the Champion XGBoost fraud model.</div>", unsafe_allow_html=True)
 
+viewer = not st.session_state["account"].get("is_analyst")
+
 def get_db_url():
     if os.getenv("DATABASE_URL"):
         return os.environ["DATABASE_URL"]
@@ -117,17 +118,16 @@ def get_db_url():
 def get_engine():
     return create_engine(get_db_url())
 
-engine = get_engine()
-
-# Fetch Model Metadata from FastAPI or local fallback
 meta = {}
-try:
-    api_url = os.getenv("API_URL", "http://api:8000")
-    resp = requests.get(f"{api_url}/model_metadata", timeout=2)
-    if resp.status_code == 200 and resp.json().get("data"):
-        meta = resp.json()["data"]
-except Exception:
-    pass
+if not viewer:
+    engine = get_engine()
+    try:
+        api_url = os.getenv("API_URL", "http://api:8000")
+        resp = requests.get(f"{api_url}/model_metadata", timeout=2)
+        if resp.status_code == 200 and resp.json().get("data"):
+            meta = resp.json()["data"]
+    except (requests.RequestException, ValueError):
+        pass
 
 # Fallback to ml_features/model_metadata.json if FastAPI is remote/offline
 if not meta:
@@ -151,7 +151,12 @@ def get_source_metrics():
             st.error("Database counts unavailable.")
             st.stop()
 
-hist_count, live_count = get_source_metrics()
+if viewer:
+    from public_demo import scored_payments
+    live_count = len(scored_payments())
+    hist_count = meta.get("total_records", 0) - meta.get("reviewed_live_records", 0)
+else:
+    hist_count, live_count = get_source_metrics()
 
 col_left, col_right = st.columns([1.1, 1])
 
@@ -162,7 +167,7 @@ with col_left:
         with head_l:
             st.markdown("#### Active Champion Model")
         with head_r:
-            st.markdown("<div style='text-align: right;'><span class='status-pill'>● Production Active</span></div>", unsafe_allow_html=True)
+            st.markdown("Version " + str(meta.get("model_version", "")) if viewer else "<div style='text-align: right;'><span class='status-pill'>● Production Active</span></div>", unsafe_allow_html=True)
         
         m1, m2, m3 = st.columns(3)
         with m1:
@@ -175,15 +180,15 @@ with col_left:
         st.divider()
         
         # Dynamic Data Sources Breakdown
-        st.markdown("##### Connected Database")
+        st.markdown("##### Training and replay" if viewer else "##### Connected Database")
         st.markdown(f"""
         <div class='ds-card'>
             <div class='ds-row'>
-                <span class='ds-lbl'>📁 Historical sample (<code>transactions</code> table)</span>
+                <span class='ds-lbl'>📁 {"Historical training rows" if viewer else "Historical sample (<code>transactions</code> table)"}</span>
                 <span class='ds-val'>{hist_count:,} records</span>
             </div>
             <div class='ds-row'>
-                <span class='ds-lbl'>⚡ Scored payments (<code>transaction_scores</code> table)</span>
+                <span class='ds-lbl'>⚡ {"Synthetic replay" if viewer else "Scored payments (<code>transaction_scores</code> table)"}</span>
                 <span class='ds-val'>{live_count:,} records</span>
             </div>
         </div>
@@ -202,7 +207,7 @@ with col_right:
     with st.container(height=650, border=True):
         st.markdown("#### Automated Retraining Pipeline (Airflow)")
         
-        st.markdown("""
+        pipeline = """
         <div class='airflow-box'>
             <div style='display: flex; justify-content: space-between; align-items: center;'>
                 <div>
@@ -211,13 +216,16 @@ with col_right:
                 </div>
                 <div style='font-size: 11px; background: #0e3725; color: #4ade80; border: 1px solid #1f5333; padding: 4px 8px; border-radius: 4px; font-weight: 600;'>SCHEDULED</div>
             </div>
+        """
+        if not viewer:
+            pipeline += """
             <div style='margin-top: 10px; font-size: 12px;'>
                 <a href='http://localhost:8080' target='_blank' style='color: #818cf8; text-decoration: none; font-weight: 600;'>↗ Open Apache Airflow Webserver (port 8080)</a><br>
                 <a href='http://localhost:5000' target='_blank' style='color: #38bdf8; text-decoration: none; font-weight: 600;'>↗ Open MLflow Model Registry (port 5000)</a>
             </div>
-        </div>
-        """, unsafe_allow_html=True)
-        
+            """
+        st.markdown(pipeline + "</div>", unsafe_allow_html=True)
+
         trained_at = meta.get("trained_at", "Unknown")
         st.markdown(f"""
         <div class='ds-card'>
@@ -226,8 +234,8 @@ with col_right:
                 <span style='color: #f1f5f9; font-weight: 600;'>Apache Airflow</span>
             </div>
             <div class='ds-row'>
-                <span class='ds-lbl'>Last Run Status:</span>
-                <span style='color: #4ade80; font-weight: 600;'>Success (AUC: 1.0000 | PR-AUC: 0.9959)</span>
+                <span class='ds-lbl'>Validation metrics:</span>
+                <span style='color: #4ade80; font-weight: 600;'>ROC AUC: {meta.get('roc_auc', 'N/A')} | AP: {meta.get('pr_auc', 'N/A')}</span>
             </div>
             <div class='ds-row'>
                 <span class='ds-lbl'>Last Deployed:</span>
