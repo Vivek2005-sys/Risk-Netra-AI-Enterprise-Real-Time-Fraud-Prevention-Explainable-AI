@@ -51,10 +51,14 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # Top Bar Header
+viewer = not st.session_state["account"].get("is_analyst")
 header_col1, header_col2 = st.columns([3, 1])
 with header_col1:
     st.title("Live Transactions")
-    st.caption("Real-time fraud surveillance stream, automated rule verdicts & ML inference scoring")
+    if viewer:
+        st.caption("Synthetic payment replay using the version 6 XGBoost model and frozen benchmark rules.")
+    else:
+        st.caption("Real-time fraud surveillance stream, automated rule verdicts & ML inference scoring")
 
 with header_col2:
     st.write("")
@@ -90,9 +94,8 @@ def get_engine():
     return create_engine(get_db_url())
 
 
-@st.fragment(run_every="3s")
+@st.fragment(run_every=None if viewer else "3s")
 def render_live_dashboard():
-    engine = get_engine()
     query = """
         SELECT 
             transaction_date,
@@ -110,7 +113,11 @@ def render_live_dashboard():
         LIMIT 60;
     """
     try:
-        df = pd.read_sql(query, engine)
+        if viewer:
+            from public_demo import scored_payments
+            df = scored_payments()
+        else:
+            df = pd.read_sql(query, get_engine())
     except Exception as e:
         st.error(f"Error loading transaction stream: {e}")
         return
@@ -140,7 +147,7 @@ def render_live_dashboard():
     # Top KPI Metrics Strip
     m1, m2, m3, m4 = st.columns(4)
     with m1:
-        st.metric("Transactions Streamed", f"{total_txns:,}", delta="Live Ingestion")
+        st.metric("Transactions Streamed", f"{total_txns:,}", delta="Sample replay" if viewer else "Live Ingestion")
     with m2:
         st.metric("Auto-Blocked", f"{blocked_count}", delta=f"{block_pct:.1f}% risk rate", delta_color="inverse")
     with m3:
@@ -194,7 +201,7 @@ def render_live_dashboard():
             
             selected_rows = selected_event.get("selection", {}).get("rows", [])
             
-            if selected_rows:
+            if selected_rows and selected_rows[0] < len(df_scores):
                 row_idx = selected_rows[0]
                 txn_data = df_scores.iloc[row_idx]
                 

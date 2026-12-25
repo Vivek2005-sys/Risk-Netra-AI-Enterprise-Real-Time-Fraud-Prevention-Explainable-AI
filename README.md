@@ -4,7 +4,9 @@ Risk Netra AI scores payments with XGBoost and configurable fraud rules. Analyst
 
 [**Open the Risk Netra dashboard**](https://fraudshield-hybrid.streamlit.app/) | [Run locally](#local-setup) | [Connect with pgAdmin](#connect-with-pgadmin)
 
-Sign in to open Live Dashboard, Customer History, Investigation Desk, Rules, Feature Builder and Model Management. The Live Dashboard shows the transaction feed, filters, risk scores and transaction inspector. The optional read-only demo runs separately with synthetic data.
+Choose **Continue as Demo User** for instant access or **Create account** to register with a name, email and password of 12 to 256 characters. Both options open the original Live Dashboard and Customer History with 53 synthetic payments and a separate Model Performance page. The sample scores come from a frozen replay with XGBoost version 6 and the benchmark rules. Signing out clears the demo session.
+
+Analysts sign in to see the connected database, Investigation Desk, Rules, Feature Builder and Model Management. Existing analyst accounts retain access after the role migration.
 
 ## Deployment overview
 
@@ -128,7 +130,7 @@ Use a separate Supabase project containing only synthetic data. Engineers can al
 
 ### Streamlit Community Cloud
 
-Deploy branch `main` with entry point `UI/main.py`. Leave `RISK_NETRA_MODE` unset to use the original sign-in screen and six-page dashboard with existing analyst accounts. Configure `DATABASE_URL` under **App settings > Secrets** with a private SQLAlchemy PostgreSQL connection URL for the application database. The dashboard needs the application tables and permission to initialize the authentication schema. Account creation is available in the private Docker deployment with `RISK_NETRA_MODE=analyst`. Accounts belong to the database specified by `DATABASE_URL`. The VPN dashboard and Cloud share accounts only when both point to the same account database. Login initializes `dashboard_users` independently of the case review tables.
+Deploy branch `main` with entry point `UI/main.py`. Leave `RISK_NETRA_MODE` unset to use the original sign-in screen and six-page dashboard with existing analyst accounts. Configure `DATABASE_URL` under **App settings > Secrets** with a private SQLAlchemy PostgreSQL connection URL for the application database. The dashboard needs the application tables and permission to initialize the authentication schema. Public registration creates read-only viewer accounts. Only the private Docker deployment with `RISK_NETRA_MODE=analyst` supports registering new analysts. Restrict that deployment to trusted users. Accounts belong to the database specified by `DATABASE_URL`. The VPN dashboard and Cloud share accounts only when both point to the same account database. Login initializes `dashboard_users` independently of the case review tables. The first launch requires permission to add the `is_analyst` column. Alternatively, run [auth_schema.sql](UI/auth_schema.sql) as the table owner first.
 
 **First cloud account**. For an empty hosted account table, generate a random setup code locally. On Windows, the following PowerShell command copies the complete setting to the clipboard.
 

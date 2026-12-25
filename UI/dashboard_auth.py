@@ -21,7 +21,10 @@ def account_engine():
     engine = create_engine(url, pool_pre_ping=True)
     with engine.begin() as conn:
         conn.execute(text("SELECT pg_advisory_xact_lock(70439821)"))
-        if conn.scalar(text("SELECT to_regclass('dashboard_users')")) is None:
+        if not conn.scalar(text("""
+            SELECT EXISTS (SELECT 1 FROM pg_attribute
+                WHERE attrelid=to_regclass('dashboard_users') AND attname='is_analyst' AND NOT attisdropped)
+        """)):
             conn.exec_driver_sql(Path(__file__).with_name("auth_schema.sql").read_text())
     return engine
 
@@ -30,7 +33,7 @@ def derive(password, salt):
     return hashlib.scrypt(password.encode(), salt=salt, n=32768, r=8, p=1, maxmem=67108864).hex()
 
 
-def register(conn, name, email, password):
+def register(conn, name, email, password, *, is_analyst=False):
     email = email.strip().lower()
     if not name.strip() or len(name.strip()) > 120:
         raise RegistrationError("Enter a name of up to 120 characters.")
@@ -39,16 +42,18 @@ def register(conn, name, email, password):
     if not 12 <= len(password) <= 256:
         raise RegistrationError("Use a password between 12 and 256 characters.")
     salt = os.urandom(16)
-    conn.execute(text("""
-        INSERT INTO dashboard_users (id, name, email, password_hash)
-        VALUES (:id, :name, :email, :digest) ON CONFLICT (email) DO NOTHING
-    """), dict(id=str(uuid.uuid4()), name=name.strip(), email=email,
+    inserted = conn.execute(text("""
+        INSERT INTO dashboard_users (id, name, email, password_hash, is_analyst)
+        VALUES (:id, :name, :email, :digest, :analyst) ON CONFLICT (email) DO NOTHING
+    """), dict(id=str(uuid.uuid4()), name=name.strip(), email=email, analyst=is_analyst,
                digest=salt.hex() + ":" + derive(password, salt)))
+    if not inserted.rowcount:
+        raise RegistrationError("Unable to create this account. If you already registered, sign in.")
 
 
 def authenticate(conn, email, password):
     row = conn.execute(text("""
-        SELECT id, name, email, password_hash, blocked_until > now() AS blocked
+        SELECT id, name, email, password_hash, is_analyst, blocked_until > now() AS blocked
         FROM dashboard_users WHERE email=:email FOR UPDATE
     """), {"email": email.strip().lower()}).mappings().first()
     if len(password) > 256 or (row and row["blocked"]):
@@ -66,7 +71,7 @@ def authenticate(conn, email, password):
         return None
     conn.execute(text("UPDATE dashboard_users SET failed_attempts=0, blocked_until=NULL WHERE id=:id"),
                  {"id": row["id"]})
-    return {key: str(row[key]) for key in ("id", "name", "email")}
+    return dict(id=str(row["id"]), name=row["name"], email=row["email"], is_analyst=row["is_analyst"])
 
 
 def provision_first_account(conn, name, email, password, code, expected):
@@ -75,11 +80,16 @@ def provision_first_account(conn, name, email, password, code, expected):
     conn.execute(text("LOCK TABLE dashboard_users IN SHARE ROW EXCLUSIVE MODE"))
     if conn.scalar(text("SELECT EXISTS (SELECT 1 FROM dashboard_users)")):
         raise RegistrationError("An analyst account already exists. Sign in instead.")
-    register(conn, name, email, password)
+    register(conn, name, email, password, is_analyst=True)
 
 
 def login_page():
     st.title("Risk Netra AI")
+    if st.button("Continue as Demo User", icon=":material/visibility:"):
+        st.session_state["account"] = dict(name="Demo User", email="Read-only session", is_analyst=False)
+        st.rerun()
+    st.caption("Explore the dashboard with synthetic payments. No account required.")
+    st.divider()
     try:
         engine = account_engine()
         with engine.connect() as conn:
@@ -88,15 +98,18 @@ def login_page():
         st.error("Cannot initialize dashboard_users. Check the dashboard database connection and table permissions.")
         return
 
-    mode = "Sign in"
+    private = os.getenv("RISK_NETRA_MODE") == "analyst"
     setup_code = os.getenv("DASHBOARD_SETUP_CODE", "")
-    if os.getenv("RISK_NETRA_MODE") == "analyst":
-        mode = st.radio("Account access", ["Sign in", "Create account"], horizontal=True)
-    elif not has_accounts and len(setup_code) >= 32:
-        mode = st.radio("Account access", ["Sign in", "Set up first account"], horizontal=True)
-    elif not has_accounts:
+    if not private and not has_accounts and len(setup_code) >= 32:
+        options = ["Sign in", "Set up first account"]
+    elif not private and not has_accounts:
         st.info("No analyst account is configured for this dashboard. Contact the dashboard owner.")
         return
+    else:
+        options = ["Sign in", "Create account"]
+    mode = st.radio("Account access", options, horizontal=True)
+    if mode == "Create account" and not private:
+        st.caption("New accounts have read-only access to the sample dashboard.")
     with st.form("login" if mode == "Sign in" else "registration", clear_on_submit=True):
         if mode != "Sign in":
             name = st.text_input("Name")
@@ -114,7 +127,7 @@ def login_page():
             if mode == "Set up first account":
                 provision_first_account(conn, name, email, password, code, setup_code)
             elif mode == "Create account":
-                register(conn, name, email, password)
+                register(conn, name, email, password, is_analyst=private)
             else:
                 account = authenticate(conn, email, password)
     except RegistrationError as exc:

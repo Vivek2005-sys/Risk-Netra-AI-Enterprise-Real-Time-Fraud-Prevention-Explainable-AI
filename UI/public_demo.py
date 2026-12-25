@@ -10,6 +10,29 @@ import streamlit as st
 ROOT = Path(__file__).resolve().parents[1]
 
 
+@st.cache_data
+def scored_payments():
+    """Join the frozen version 6 replay to the bundled synthetic transactions."""
+    data = ROOT / "test_data"
+    samples = ["three_payer_history.csv", "three_payer_demo.csv", "live_demo_sequence.csv"]
+    rows = pd.concat([pd.read_csv(data / f, parse_dates=["transaction_date"]) for f in samples])
+    scores = pd.read_json(data / "demo_scores.json", convert_dates=["transaction_date"])
+    frame = rows.merge(scores, on=["customer_id", "transaction_date"], validate="one_to_one")
+    frame["results"] = [
+        {
+            "ml_fraud_score": row.ml_fraud_score,
+            "max_rule_score": max(row.rules.values(), default=0),
+            "final_action": row.final_action,
+            "triggered_rules": [{"rule_name": name, "score_impact": impact}
+                                for name, impact in row.rules.items()],
+            "ml_narrative": f"XGBoost scored this sample payment at {row.ml_fraud_score:.4f}. "
+                            f"{len(row.rules)} rules matched.",
+        }
+        for row in frame.itertuples()
+    ]
+    return frame.sort_values("transaction_date", ascending=False).reset_index(drop=True)
+
+
 @st.cache_data(ttl=300)
 def payments():
     url = os.getenv("DEMO_DATABASE_URL")

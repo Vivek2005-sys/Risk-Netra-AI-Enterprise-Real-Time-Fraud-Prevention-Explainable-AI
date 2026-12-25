@@ -57,7 +57,7 @@ def get_db_url():
 def get_engine():
     return create_engine(get_db_url())
 
-engine = get_engine()
+viewer = not st.session_state["account"].get("is_analyst")
 
 # Active customer IDs list
 @st.cache_data(ttl=60)
@@ -69,7 +69,13 @@ def get_sample_customer_ids():
     except Exception:
         return ["2001", "6028", "3002", "6012", "3001", "1000"]
 
-suggested_ids = get_sample_customer_ids()
+if viewer:
+    from public_demo import scored_payments
+    sample = scored_payments()
+    suggested_ids = sample.customer_id.astype(str).unique().tolist()
+else:
+    engine = get_engine()
+    suggested_ids = get_sample_customer_ids()
 default_val = suggested_ids[0] if suggested_ids else "2001"
 
 # Top Navigation Bar with Back button if on subpage
@@ -84,7 +90,10 @@ with header_l:
 
 with header_r:
     st.write("")
-    customer_id_query = st.text_input("🔍 Search Customer ID", value=default_val, placeholder="e.g. 2001 or 6004")
+    if viewer:
+        customer_id_query = st.selectbox("Sample customer ID", suggested_ids)
+    else:
+        customer_id_query = st.text_input("🔍 Search Customer ID", value=default_val, placeholder="e.g. 2001 or 6004")
 
 if customer_id_query:
     clean_id = customer_id_query.strip().lstrip("C").lstrip("#")
@@ -94,43 +103,47 @@ if customer_id_query:
         st.stop()
     params = {"customer_id": int(clean_id)}
 
-    # 1. Fetch Customer Profile (Name, Email, Phone, Date of Birth)
-    customer_profile = None
-    try:
-        with engine.connect() as conn:
-            query_cust = text("""
-                SELECT id, first_name, last_name, email, phone_number, date_of_birth
-                FROM customers WHERE id = :customer_id
-            """)
-            df_cust = pd.read_sql(query_cust, conn, params=params)
-            if not df_cust.empty:
-                customer_profile = df_cust.iloc[0].to_dict()
-    except Exception:
+    if viewer:
+        df_txns = sample[sample.customer_id == int(clean_id)].copy()
+        customer_profile = {"first_name": "Demo", "last_name": clean_id}
+    else:
+        # 1. Fetch Customer Profile (Name, Email, Phone, Date of Birth)
         customer_profile = None
+        try:
+            with engine.connect() as conn:
+                query_cust = text("""
+                    SELECT id, first_name, last_name, email, phone_number, date_of_birth
+                    FROM customers WHERE id = :customer_id
+                """)
+                df_cust = pd.read_sql(query_cust, conn, params=params)
+                if not df_cust.empty:
+                    customer_profile = df_cust.iloc[0].to_dict()
+        except Exception:
+            customer_profile = None
 
-    # 2. Fetch Customer Historical Transactions
-    query_txns = """
-        SELECT 
-            transaction_date,
-            customer_id,
-            amount,
-            txn_type,
-            merchant,
-            merchant_category,
-            is_active_vpn,
-            is_international,
-            final_score as total_risk_score,
-            results
-        FROM transaction_scores
-        WHERE customer_id = :customer_id
-        ORDER BY transaction_date DESC;
-    """
-    
-    try:
-        with engine.connect() as conn:
-            df_txns = pd.read_sql(text(query_txns), conn, params=params)
-    except Exception as e:
-        df_txns = pd.DataFrame()
+        # 2. Fetch Customer Historical Transactions
+        query_txns = """
+            SELECT
+                transaction_date,
+                customer_id,
+                amount,
+                txn_type,
+                merchant,
+                merchant_category,
+                is_active_vpn,
+                is_international,
+                final_score as total_risk_score,
+                results
+            FROM transaction_scores
+            WHERE customer_id = :customer_id
+            ORDER BY transaction_date DESC;
+        """
+
+        try:
+            with engine.connect() as conn:
+                df_txns = pd.read_sql(text(query_txns), conn, params=params)
+        except Exception as e:
+            df_txns = pd.DataFrame()
 
     if not df_txns.empty:
         df_txns['final_action'] = df_txns['results'].apply(lambda x: x.get('final_action', 'UNKNOWN') if isinstance(x, dict) else 'UNKNOWN')

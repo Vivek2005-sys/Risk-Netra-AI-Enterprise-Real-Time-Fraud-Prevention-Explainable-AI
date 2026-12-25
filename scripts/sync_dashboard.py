@@ -105,7 +105,7 @@ def setup_account(target):
         conn.execute(text("LOCK TABLE dashboard_users IN SHARE ROW EXCLUSIVE MODE"))
         if conn.scalar(text("SELECT EXISTS (SELECT 1 FROM dashboard_users)")):
             raise SystemExit("An account was created during setup. Sign in instead.")
-        register(conn, name, email, password)
+        register(conn, name, email, password, is_analyst=True)
         if not authenticate(conn, email, password):
             raise SystemExit("Account verification failed. Registration rolled back.")
     print("Cloud account created and verified.")
