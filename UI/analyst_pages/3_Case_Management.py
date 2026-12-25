@@ -1,7 +1,9 @@
+from pathlib import Path
 from review_store import record_decision
 import streamlit as st
 import pandas as pd
 from sqlalchemy import create_engine, text
+from sqlalchemy.exc import SQLAlchemyError
 import os
 import json
 
@@ -44,7 +46,11 @@ def get_db_url():
 
 @st.cache_resource
 def get_engine():
-    return create_engine(get_db_url())
+    engine = create_engine(get_db_url())
+    with engine.begin() as conn:
+        conn.execute(text("SELECT pg_advisory_xact_lock(70439821)"))
+        conn.exec_driver_sql((Path(__file__).resolve().parents[1] / "review_schema.sql").read_text())
+    return engine
 
 def get_cases():
     engine = get_engine()
@@ -91,7 +97,11 @@ def save_decision(case, outcome=None, reason=""):
         return
     st.rerun()
 
-df_cases = get_cases()
+try:
+    df_cases = get_cases()
+except SQLAlchemyError:
+    st.error("The investigation desk requires the transaction_scores and transaction_reviews tables. Initialize the application database before reviewing cases.")
+    st.stop()
 
 df_filtered = df_cases.reset_index(drop=True)
 

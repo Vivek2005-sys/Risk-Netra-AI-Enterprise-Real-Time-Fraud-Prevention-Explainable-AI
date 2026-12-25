@@ -8,14 +8,21 @@ from pathlib import Path
 
 import streamlit as st
 from sqlalchemy import create_engine, text
+from sqlalchemy.exc import SQLAlchemyError
+
+
+class RegistrationError(ValueError):
+    """A validation message safe to show in the account form."""
 
 
 @st.cache_resource
 def account_engine():
-    engine = create_engine(os.getenv("DATABASE_URL") or st.secrets["DATABASE_URL"], pool_pre_ping=True)
+    url = os.getenv("DATABASE_URL") or st.secrets["DATABASE_URL"]
+    engine = create_engine(url, pool_pre_ping=True)
     with engine.begin() as conn:
         conn.execute(text("SELECT pg_advisory_xact_lock(70439821)"))
-        conn.exec_driver_sql(Path(__file__).with_name("auth_schema.sql").read_text())
+        if conn.scalar(text("SELECT to_regclass('dashboard_users')")) is None:
+            conn.exec_driver_sql(Path(__file__).with_name("auth_schema.sql").read_text())
     return engine
 
 
@@ -26,11 +33,11 @@ def derive(password, salt):
 def register(conn, name, email, password):
     email = email.strip().lower()
     if not name.strip() or len(name.strip()) > 120:
-        raise ValueError("Enter a name of up to 120 characters.")
+        raise RegistrationError("Enter a name of up to 120 characters.")
     if len(email) > 254 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
-        raise ValueError("Enter a valid email address.")
+        raise RegistrationError("Enter a valid email address.")
     if not 12 <= len(password) <= 256:
-        raise ValueError("Use a password between 12 and 256 characters.")
+        raise RegistrationError("Use a password between 12 and 256 characters.")
     salt = os.urandom(16)
     conn.execute(text("""
         INSERT INTO dashboard_users (id, name, email, password_hash)
@@ -62,30 +69,50 @@ def authenticate(conn, email, password):
     return {key: str(row[key]) for key in ("id", "name", "email")}
 
 
+def provision_first_account(conn, name, email, password, code, expected):
+    if len(expected) < 32 or not hmac.compare_digest(code.encode(), expected.encode()):
+        raise RegistrationError("Invalid setup code.")
+    conn.execute(text("LOCK TABLE dashboard_users IN SHARE ROW EXCLUSIVE MODE"))
+    if conn.scalar(text("SELECT EXISTS (SELECT 1 FROM dashboard_users)")):
+        raise RegistrationError("An analyst account already exists. Sign in instead.")
+    register(conn, name, email, password)
+
+
 def login_page():
     st.title("Risk Netra AI")
     mode = "Sign in"
+    setup_code = os.getenv("DASHBOARD_SETUP_CODE", "")
     if os.getenv("RISK_NETRA_MODE") == "analyst":
         mode = st.radio("Account access", ["Sign in", "Create account"], horizontal=True)
+    elif len(setup_code) >= 32:
+        mode = st.radio("Account access", ["Sign in", "Set up first account"], horizontal=True)
     with st.form("login" if mode == "Sign in" else "registration", clear_on_submit=True):
-        name = st.text_input("Name") if mode == "Create account" else ""
+        if mode != "Sign in":
+            name = st.text_input("Name")
+        if mode == "Set up first account":
+            code = st.text_input("Private setup code", type="password")
         email = st.text_input("Email")
         password = st.text_input("Password", type="password")
-        if mode == "Create account":
+        if mode != "Sign in":
             st.caption("Use 12 to 256 characters.")
         submitted = st.form_submit_button(mode)
     if not submitted:
         return
-    with account_engine().begin() as conn:
-        if mode == "Create account":
-            try:
+    try:
+        with account_engine().begin() as conn:
+            if mode == "Set up first account":
+                provision_first_account(conn, name, email, password, code, setup_code)
+            elif mode == "Create account":
                 register(conn, name, email, password)
-            except ValueError as exc:
-                st.error(str(exc))
-                return
-        else:
-            account = authenticate(conn, email, password)
-    if mode == "Create account":
+            else:
+                account = authenticate(conn, email, password)
+    except RegistrationError as exc:
+        st.error(str(exc))
+        return
+    except (SQLAlchemyError, KeyError, FileNotFoundError, ValueError):
+        st.error("Account database unavailable. Check DATABASE_URL and the dashboard_users table permissions.")
+        return
+    if mode != "Sign in":
         st.success("Sign in with your email and password to continue.")
     elif account:
         st.session_state["account"] = account

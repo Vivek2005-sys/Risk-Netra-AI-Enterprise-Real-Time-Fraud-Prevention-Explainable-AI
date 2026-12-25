@@ -113,7 +113,15 @@ Use a separate Supabase project containing only synthetic data. Engineers can al
 
 ### Streamlit Community Cloud
 
-Deploy branch `main` with entry point `UI/main.py`. Leave `RISK_NETRA_MODE` unset to use the original sign-in screen and six-page dashboard with existing analyst accounts. Configure `DATABASE_URL` under **App settings > Secrets** with a private SQLAlchemy PostgreSQL connection URL for the application database. The dashboard needs the application tables and permission to initialize the authentication schema. Account creation is available in the private Docker deployment with `RISK_NETRA_MODE=analyst`. Use a trusted private instance connected to the same database to provision accounts.
+Deploy branch `main` with entry point `UI/main.py`. Leave `RISK_NETRA_MODE` unset to use the original sign-in screen and six-page dashboard with existing analyst accounts. Configure `DATABASE_URL` under **App settings > Secrets** with a private SQLAlchemy PostgreSQL connection URL for the application database. The dashboard needs the application tables and permission to initialize the authentication schema. Account creation is available in the private Docker deployment with `RISK_NETRA_MODE=analyst`. Accounts belong to the database specified by `DATABASE_URL`. The VPN dashboard and Cloud share accounts only when both point to the same account database. Login initializes `dashboard_users` independently of the case review tables.
+
+**First cloud account**. For an empty hosted account table, generate a random setup code locally. On Windows, the following PowerShell command copies the complete setting to the clipboard.
+
+```powershell
+python -c 'import secrets; print(secrets.token_hex(32))' | ForEach-Object { 'DASHBOARD_SETUP_CODE = "' + $_ + '"' } | Set-Clipboard
+```
+
+Append the setting at the top level of Streamlit Cloud Secrets, preserving `DATABASE_URL`. Save, then select **Set up first account**. Enter the code value without the quotes, your email, name and a new password of at least 12 characters. After registration, remove only the setup setting and sign in. The setup code works only while the account table is empty. For additional users use a trusted private instance connected to the same database.
 
 For a separate read-only deployment, set `RISK_NETRA_MODE = "demo"` in Streamlit Secrets. This loads the bundled synthetic CSVs and saved benchmark. Optionally set `DEMO_DATABASE_URL` to the dedicated read-only connection described above.
 
