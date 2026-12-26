@@ -1,0 +1,199 @@
+name: risk-netra-local
+
+x-app: &app
+  image: ${COMPOSE_PROJECT_NAME}-app
+  pull_policy: never
+  volumes:
+    - db_keys:/keys:ro
+    - models:/app/ml_features
+  entrypoint:
+    - /bin/sh
+    - -ec
+    - |
+      export DATABASE_URL="postgresql+psycopg2://fraud_user:$$(cat /keys/password)@db:5432/fraud_db"
+      export MLFLOW_TRACKING_URI=http://mlflow:5000
+      exec "$$@"
+    - local
+  depends_on:
+    seed:
+      condition: service_completed_successfully
+
+x-airflow: &airflow
+  image: apache/airflow:2.8.1-python3.11
+  volumes:
+    - db_keys:/keys:ro
+    - airflow_keys:/private:ro
+    - ./dags:/opt/airflow/dags:ro
+    - airflow_logs:/opt/airflow/logs
+  environment:
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+    AIRFLOW__WEBSERVER__WORKERS: 2
+  entrypoint:
+    - /bin/bash
+    - -ec
+    - |
+      export AIRFLOW__DATABASE__SQL_ALCHEMY_CONN="postgresql+psycopg2://fraud_user:$$(cat /keys/password)@db:5432/airflow_db"
+      export AIRFLOW__WEBSERVER__SECRET_KEY="$$(cat /private/key)"
+      exec /entrypoint "$$@"
+    - local
+  depends_on:
+    airflow-init:
+      condition: service_completed_successfully
+
+services:
+  keys:
+    build: .
+    image: ${COMPOSE_PROJECT_NAME}-app
+    volumes:
+      - db_keys:/keys
+      - airflow_keys:/private
+    command:
+      - python
+      - -c
+      - |
+        import secrets
+        from pathlib import Path
+        for name in ['/keys/password', '/private/key', '/private/admin']:
+            path = Path(name)
+            if not path.exists():
+                path.write_text(secrets.token_hex(24))
+
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: fraud_user
+      POSTGRES_DB: fraud_db
+      POSTGRES_PASSWORD_FILE: /keys/password
+    volumes:
+      - db_keys:/keys:ro
+      - database:/var/lib/postgresql/data
+    ports: ["127.0.0.1:${LOCAL_DB_PORT:-5433}:5432"]
+    depends_on:
+      keys:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "fraud_user", "-d", "fraud_db"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+
+  seed:
+    <<: *app
+    command: python -m scripts.local_seed
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    ports: ["127.0.0.1:${LOCAL_API_PORT:-8000}:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/')"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+
+  dashboard:
+    <<: *app
+    environment:
+      RISK_NETRA_MODE: analyst
+    command: streamlit run UI/main.py --server.address=0.0.0.0 --server.port=8501 --server.headless=true
+    ports: ["127.0.0.1:${LOCAL_UI_PORT:-8501}:8501"]
+    depends_on:
+      api:
+        condition: service_healthy
+
+  training-worker:
+    <<: *app
+    command: uvicorn app.training_worker:app --host 0.0.0.0 --port 8001
+
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.16.2
+    command: mlflow server --host 0.0.0.0 --workers 1 --backend-store-uri sqlite:////mlruns/mlflow.db --artifacts-destination /mlruns/artifacts --serve-artifacts
+    volumes: ["tracking:/mlruns"]
+    ports: ["127.0.0.1:${LOCAL_MLFLOW_PORT:-5000}:5000"]
+
+  kafka:
+    image: redpandadata/redpanda:latest
+    command: redpanda start --mode=dev-container --smp=1 --memory=512M --kafka-addr=0.0.0.0:29092 --advertise-kafka-addr=kafka:29092
+    volumes: ["events:/var/lib/redpanda/data"]
+    healthcheck:
+      test: ["CMD", "rpk", "cluster", "info", "-X", "brokers=kafka:29092"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  topics:
+    <<: *app
+    command: python -m services.create_topics
+    depends_on:
+      kafka:
+        condition: service_healthy
+      keys:
+        condition: service_completed_successfully
+
+  airflow-init:
+    <<: *airflow
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    command:
+      - bash
+      - -ec
+      - |
+        airflow db migrate
+        if ! airflow users list -o json | grep -Eq '"username"[[:space:]]*:[[:space:]]*"admin"'; then
+          airflow users create --username admin --password "$$(cat /private/admin)" --firstname Local --lastname Admin --role Admin --email admin@example.invalid
+        fi
+
+  airflow-webserver:
+    <<: *airflow
+    command: webserver
+    ports: ["127.0.0.1:${LOCAL_AIRFLOW_PORT:-8080}:8080"]
+
+  airflow-scheduler:
+    <<: *airflow
+    hostname: airflow-scheduler
+    command: scheduler
+
+  airflow-task-logs:
+    image: fluent/fluent-bit:4.2
+    command: ["-c", "/fluent-bit/etc/airflow.conf"]
+    network_mode: none
+    volumes:
+      - ./monitoring/airflow.conf:/fluent-bit/etc/airflow.conf:ro
+      - airflow_logs:/airflow-logs:ro
+      - task_log_offsets:/offsets
+
+  log-reader:
+    image: nginx:stable-alpine
+    networks: [monitoring]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./monitoring/docker-read.conf:/etc/nginx/nginx.conf:ro
+
+  log-viewer:
+    image: amir20/dozzle:v11.6.1@sha256:9acf3d1fbaa75807432d9c88a66f237b276e587cf02d6b0bcb7cfa8df569f56d
+    networks: [monitoring]
+    depends_on: [log-reader]
+    environment:
+      DOZZLE_REMOTE_HOST: tcp://log-reader:2375
+      DOZZLE_FILTER: label=com.docker.compose.project=${COMPOSE_PROJECT_NAME}
+      DOZZLE_NO_ANALYTICS: "true"
+    ports: ["127.0.0.1:${LOCAL_LOG_PORT:-8888}:8080"]
+
+networks:
+  monitoring:
+
+volumes:
+  task_log_offsets:
+  database:
+  db_keys:
+  airflow_keys:
+  models:
+  tracking:
+  events:
+  airflow_logs:

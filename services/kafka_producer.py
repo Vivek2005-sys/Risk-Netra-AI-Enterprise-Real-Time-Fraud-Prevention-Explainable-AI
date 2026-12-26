@@ -3,6 +3,7 @@ Kafka Transaction Producer Service.
 Streams real-time raw transaction events into the 'transactions.raw' topic.
 """
 import json
+import os
 import time
 import uuid
 import datetime
@@ -94,9 +95,10 @@ class TransactionProducer:
         print("[CLOSED] KafkaProducer closed.")
 
 if __name__ == "__main__":
-    import os
     sample_csv = os.path.join("ml_features", "sample data", "sample-10k-trxn.csv")
     
+    if not os.path.isfile(sample_csv):
+        sample_csv = os.path.join("test_data", "live_demo_sequence.csv")
     producer = TransactionProducer()
     try:
         # Stream 10 sample transactions with a 0.5s pause to watch partition routing live

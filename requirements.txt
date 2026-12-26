@@ -7,8 +7,11 @@ python-dotenv
 Faker==22.6.0
 json-logic-qubit
 scikit-learn
-xgboost
+xgboost-cpu==3.2.0; platform_system == "Linux" and platform_machine == "x86_64"
+xgboost==3.2.0; platform_system != "Linux" or platform_machine != "x86_64"
 shap
 streamlit
 plotly
 mlflow-skinny==2.16.2
+kafka-python>=2.2,<3
+requests

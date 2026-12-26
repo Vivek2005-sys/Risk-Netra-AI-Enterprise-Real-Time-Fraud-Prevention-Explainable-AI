@@ -2,6 +2,12 @@
 .local-secrets/
 
 .git
+app/ml_features/
+ml_features/versions/
+ml_features/sample data/
+.github/
+.venv/
+venv/
 **/.env
 **/__pycache__/
 mlruns/
