@@ -12,7 +12,9 @@ Install Docker Desktop or Docker Engine with Compose v2 and start it in Linux co
 docker compose -f local.yml up -d --build
 ```
 
-Open **[localhost:8501](http://localhost:8501)**, select **Create account** and sign in. The first account on a fresh local database gets full analyst access to all six pages. Later registrations and **Continue as Demo User** have read-only access. The first build downloads the service images and can take several minutes.
+The first run generates a full year of payments and computes features before starting the dashboard. Allow several minutes or longer depending on your hardware. Follow progress in a second terminal with `docker compose -f local.yml logs -f seed`.
+
+Open **[localhost:8501](http://localhost:8501)**, select **Create account** and sign in. The first account on a fresh local database gets full analyst access to all six pages. Later registrations and **Continue as Demo User** have read-only access.
 
 | Service | Local address |
 |---|---|
@@ -35,7 +37,9 @@ docker compose -f local.yml exec db cat /keys/password
 docker compose -f local.yml exec airflow-webserver cat /private/admin
 ```
 
-The local database starts with 30,000 synthetic historical payments, 53 scored examples, 12 benchmark rules and three custom features. The included XGBoost model is ready for inference. The training worker and Airflow DAGs are available locally. Enable the feature DAG before scheduling retraining. The complete private training database, reviewer identities, mail credentials and cloud connections stay on the original machine.
+On a fresh database, the Python generators create 3,000 customer profiles and roughly 1.5 million synthetic payments, including fraud scenarios. Setup also loads 53 scored examples, 12 benchmark rules and three custom features. It computes features across the full history. Restarting preserves your data. The included XGBoost model is ready for inference. The training worker and Airflow DAGs are available locally. Enable the feature DAG before scheduling retraining. The complete private training database, reviewer identities, mail credentials and cloud connections stay on the original machine.
+
+If you previously installed the 30,000-row version, stop it with `docker compose -f local.yml down`. Start a separate installation with `docker compose -p risk-netra-full -f local.yml up -d --build` and keep using `-p risk-netra-full` for that installation. The earlier database and accounts stay in their original volumes.
 
 ### Everyday commands
 

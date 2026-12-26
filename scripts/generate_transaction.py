@@ -1,20 +1,34 @@
-import sys
-import os
+import csv
+from io import StringIO
 import random
 import uuid
 from datetime import datetime, timedelta
 
-# Force Python to recognize the "app" package structure
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from sqlalchemy import text
+# Support direct execution from the repository as well as module imports.
+if __name__ == "__main__" and not __package__:
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.database import SessionLocal, engine
-from app import models
+from app.database import engine
 
 
-random.seed(42)
-uuid.UUID(int=random.getrandbits(128), version=4)
+def write_batch(conn, rows):
+    stream = StringIO()
+    writer = csv.writer(stream)
+    for row in rows:
+        writer.writerow([row["id"], row["customer_id"], row["amount"], row["merchant"],
+                         row["merchant_category"], row["transaction_date"], row["is_active_vpn"],
+                         row["is_international"], row["is_fraud"], "Credit Card"])
+    stream.seek(0)
+    with conn.connection.cursor() as cursor:
+        cursor.copy_expert("""
+            COPY transactions (id, customer_id, amount, merchant, merchant_category,
+                transaction_date, is_active_vpn, is_international, is_fraud, txn_type)
+            FROM STDIN WITH CSV
+        """, stream)
 
-models.Base.metadata.create_all(bind=engine)
 
 def random_date(start, end):
     delta = end - start
@@ -22,18 +36,17 @@ def random_date(start, end):
     random_second = random.randrange(int_delta)
     return start + timedelta(seconds=random_second)
 
-def generate_transactions():
-    db = SessionLocal()
-    
-    print("Clearing old transactions...")
-    db.query(models.Transaction).delete()
-    db.commit()
-
-    customers = db.query(models.Customer).all()
+def generate_transactions(conn):
+    if conn.scalar(text("SELECT EXISTS (SELECT 1 FROM transactions)")):
+        raise RuntimeError("Transaction generation requires an empty transaction table.")
+    customers = conn.execute(text("""
+        SELECT customer_id AS id, persona_type, is_vpn_user
+        FROM generator_profiles ORDER BY customer_id
+    """)).all()
     if not customers:
-        print("No customers found! Please run generate_data.py first.")
-        return
-
+        raise RuntimeError("Generate customer profiles first.")
+    random.seed(42)
+    random.getrandbits(128)  # Preserve the original generator's random sequence.
     end_date = datetime.now()
     start_date = end_date - timedelta(days=365) 
     
@@ -158,19 +171,17 @@ def generate_transactions():
 
         # --- 4. BATCH INSERT (Protects RAM) ---
         if len(transactions_batch) >= 10000:
-            db.bulk_insert_mappings(models.Transaction, transactions_batch)
-            db.commit()
+            write_batch(conn, transactions_batch)
             total_inserted += len(transactions_batch)
             print(f"Inserted {total_inserted} transactions...")
             transactions_batch = [] 
 
     if transactions_batch:
-        db.bulk_insert_mappings(models.Transaction, transactions_batch)
-        db.commit()
+        write_batch(conn, transactions_batch)
         total_inserted += len(transactions_batch)
         
-    db.close()
     print(f"✅ SUCCESS! Generated and inserted {total_inserted} historical transactions.")
 
 if __name__ == "__main__":
-    generate_transactions()
+    with engine.begin() as conn:
+        generate_transactions(conn)

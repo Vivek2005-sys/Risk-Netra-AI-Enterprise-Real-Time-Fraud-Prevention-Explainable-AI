@@ -93,6 +93,7 @@ def compute_and_save_features():
                 with conn.connection.cursor() as cursor:
                     cursor.copy_expert("COPY features_build FROM STDIN WITH (FORMAT CSV)", data)
                 total += len(frame)
+                print(f"Computed features for {total:,} transactions", flush=True)
         if total < 50:
             raise ValueError(f"Insufficient transaction volume ({total}). Minimum 50 required.")
         conn.execute(text("DROP TABLE IF EXISTS features"))
