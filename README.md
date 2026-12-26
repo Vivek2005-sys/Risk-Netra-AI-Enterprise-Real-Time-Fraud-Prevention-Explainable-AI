@@ -96,5 +96,4 @@ The separate [Kafka consumer](services/kafka_consumer.py) uses the higher of the
 | [vpn/](vpn/) and [monitoring/](monitoring/) | Tailscale forwarding, Nginx payment access, Docker log access and Airflow log collection |
 | [docs/](docs/) and [eval.py](eval.py) | Project page, corrected evaluation, frozen rules and archived replay |
 | [Dockerfile](Dockerfile), [Compose](docker-compose.yml), [dependencies](requirements.txt) | Container build, service configuration and Python packages |
-| [.devcontainer/](.devcontainer/) | Development container settings |
 | [Postman collection](Fraud%20Detection%20API.postman_collection.json) and [architecture whitepaper](System_Architecture_Whitepaper.pdf) | API examples and design background |
